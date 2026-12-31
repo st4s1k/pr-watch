@@ -142,6 +142,7 @@ fn bare_chat_button_draws_focus_ring_when_focused() {
             id_set.set(Some(resp.id));
         });
     harness.step();
+    harness.key_press(egui::Key::Tab);
     let id = id.get().expect("button id");
     harness.ctx.memory_mut(|m| m.request_focus(id));
     harness.step();

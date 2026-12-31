@@ -101,10 +101,15 @@ impl TopBar<'_> {
             f32::from(theme::BAR_PAD_Y),
         ));
         if strip {
+            let strip_colour = if theme::window_focused(ui.ctx()) {
+                t.top_strip
+            } else {
+                t.inactive_brand()
+            };
             ui.painter().with_clip_rect(bar).rect_filled(
                 egui::Rect::from_min_size(bar.min, egui::vec2(bar.width(), theme::TOP_STRIP)),
                 theme::NO_GAP,
-                t.top_strip,
+                strip_colour,
             );
         }
         if t.bar_line != t.chrome {

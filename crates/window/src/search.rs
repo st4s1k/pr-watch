@@ -534,7 +534,7 @@ impl Search {
         response.widget_info(|| WidgetInfo::labeled(egui::Role::Button, true, name));
         if picked {
             ui.painter()
-                .add(prw_ui::widgets::picked_shape(t, rect, theme::corner()));
+                .add(prw_ui::widgets::picked_shape_in(ui, rect, theme::corner()));
         } else if response.hovered() {
             ui.painter().rect_filled(rect, theme::corner(), t.hover);
         }

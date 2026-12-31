@@ -52,7 +52,7 @@ impl ReviewRowView<'_> {
         response.widget_info(|| WidgetInfo::selected(Role::Button, true, self.picked, row.label()));
         if self.picked {
             ui.painter()
-                .add(prw_ui::widgets::picked_shape(t, rect, theme::NO_GAP));
+                .add(prw_ui::widgets::picked_shape_in(ui, rect, theme::NO_GAP));
         } else if response.hovered() {
             ui.painter().rect_filled(rect, 0.0, t.hover);
         }

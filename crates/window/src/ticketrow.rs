@@ -121,7 +121,7 @@ impl RowView<'_> {
         let hovered = response.hovered() || theme::forced_hover(ui.ctx());
         if self.look.flags.picked {
             ui.painter()
-                .add(prw_ui::widgets::picked_shape(t, rect, theme::NO_GAP));
+                .add(prw_ui::widgets::picked_shape_in(ui, rect, theme::NO_GAP));
         } else if hovered {
             ui.painter().rect_filled(rect, theme::NO_GAP, t.hover);
         }

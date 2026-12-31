@@ -98,7 +98,28 @@ pub(crate) struct Washes {
 }
 
 impl Washes {
-    fn of_tab(t: &Palette, visuals: &Visuals) -> Washes {
+    fn of_tab(t: &Palette, visuals: &Visuals, active: bool) -> Washes {
+        if !active {
+            let hover = if theme::is_dark(t) {
+                let hovered = visuals.widgets.hovered;
+                Wash {
+                    fill: hovered.bg_fill,
+                    edge: hovered.bg_stroke.color,
+                }
+            } else {
+                Wash {
+                    fill: t.hover,
+                    edge: t.edge,
+                }
+            };
+            return Washes {
+                picked: Wash {
+                    fill: t.inactive_picked(),
+                    edge: t.edge,
+                },
+                hover,
+            };
+        }
         if theme::is_dark(t) {
             let hovered = visuals.widgets.hovered;
             Washes {
@@ -125,10 +146,14 @@ impl Washes {
         }
     }
 
-    pub(crate) fn unedged(t: &Palette, visuals: &Visuals) -> Washes {
+    pub(crate) fn unedged(t: &Palette, visuals: &Visuals, active: bool) -> Washes {
         Washes {
             picked: Wash {
-                fill: t.picked,
+                fill: if active {
+                    t.picked
+                } else {
+                    t.inactive_picked()
+                },
                 edge: Color32::TRANSPARENT,
             },
             hover: Wash {
@@ -315,7 +340,11 @@ impl TabStrip<'_> {
         let title = &self.tabs[at].0;
         let natural = Self::name_width(ui, title);
         let width = cap.map_or(natural, |max| natural.min(max));
-        let washes = Washes::of_tab(theme::tokens(ui.ctx()), ui.visuals());
+        let washes = Washes::of_tab(
+            theme::tokens(ui.ctx()),
+            ui.visuals(),
+            theme::window_focused(ui.ctx()),
+        );
         self.entry(ui, at, title, close_verb, width, washes)
     }
 
@@ -406,9 +435,7 @@ impl TabStrip<'_> {
             galley,
             ink,
         );
-        if ui.is_enabled() && response.has_focus() {
-            widgets::focus_ring(ui, rect, theme::corner());
-        }
+        widgets::focus_if(ui, &response, rect, theme::corner());
         if always_tip || cut {
             widgets::tooltip(response, title)
         } else {
@@ -479,7 +506,7 @@ impl TabRail<'_> {
             t.text
         };
         let own = self.dot.filter(|(own, _)| *own == at);
-        let washes = Washes::of_tab(t, ui.visuals());
+        let washes = Washes::of_tab(t, ui.visuals(), theme::window_focused(ui.ctx()));
         let row_w = ui.available_width().max(0.0);
         let row_rect = Rect::from_min_size(ui.cursor().min, Vec2::new(row_w, theme::TAB_RAIL_ROW));
         let hovered = ui.rect_contains_pointer(row_rect) || theme::forced_hover(ui.ctx());
@@ -550,7 +577,7 @@ impl TabRail<'_> {
         response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), label));
         let hovered = response.hovered() && ui.is_enabled();
         if hovered {
-            let washes = Washes::of_tab(t, ui.visuals());
+            let washes = Washes::of_tab(t, ui.visuals(), theme::window_focused(ui.ctx()));
             ui.painter()
                 .rect_filled(rect, theme::corner(), washes.hover.fill);
         }
@@ -576,9 +603,7 @@ impl TabRail<'_> {
             galley,
             ink,
         );
-        if ui.is_enabled() && response.has_focus() {
-            widgets::focus_ring(ui, rect, theme::corner());
-        }
+        widgets::focus_if(ui, &response, rect, theme::corner());
         response.clicked()
     }
 }

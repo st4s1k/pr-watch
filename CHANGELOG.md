@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Show focus rings only for keyboard use and dim background windows
+
+- **Changed** Focus rings on buttons, tabs, switches, and menu rows now appear only when navigating with the keyboard.
+  Clicking with the pointer no longer leaves a focus box behind.
+- **Changed** Text and number inputs still show their focus border immediately when clicked.
+- **Changed** Background windows now dim active selections, switches, and primary buttons to muted neutral tones across all 14 themes.
+  Readable text and layout stay unchanged.
+
 ### Skip process kill files in mutation tests
 
 - **Fixed** Nothing changes for you, only tests. `.cargo/mutants.toml` now skips

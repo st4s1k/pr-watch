@@ -83,19 +83,22 @@ impl StripeButton<'_> {
     }
 
     pub fn show(self, ui: &mut Ui, picked: bool, sense: Sense) -> Response {
+        let t = theme::tokens(ui.ctx());
+        let active = theme::window_focused(ui.ctx());
         let (rect, response) =
             ui.allocate_exact_size(Vec2::new(self.width, theme::TOOL_BUTTON), sense);
         response.widget_info(|| egui::WidgetInfo::selected(Role::Button, true, picked, self.name));
         let hovered = response.hovered() || theme::forced_hover(ui.ctx());
         if picked && self.colours.picked_bar {
-            ui.painter().add(widgets::picked_shape(
-                theme::tokens(ui.ctx()),
-                rect,
-                theme::NO_GAP,
-            ));
+            ui.painter()
+                .add(widgets::picked_shape_in(ui, rect, theme::NO_GAP));
         } else if picked || hovered {
             let fill = if picked {
-                self.colours.picked_fill
+                if active {
+                    self.colours.picked_fill
+                } else {
+                    t.inactive_picked()
+                }
             } else {
                 self.colours.hover_fill
             };
@@ -103,7 +106,11 @@ impl StripeButton<'_> {
         }
         let icon_box = Rect::from_min_size(rect.min, Vec2::splat(theme::TOOL_BUTTON));
         let ink = if picked {
-            self.colours.picked_ink
+            if active {
+                self.colours.picked_ink
+            } else {
+                t.text
+            }
         } else {
             self.colours.ink
         };

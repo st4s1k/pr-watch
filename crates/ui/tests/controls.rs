@@ -1569,10 +1569,22 @@ fn a_text_field_centres_its_text_hint_and_cursor_in_every_theme() {
 fn main_button_paints_main_ink_focus_ring_and_dark_chrome_border() {
     for scheme in Scheme::ALL {
         let p = scheme.palette;
-        let shapes = render_on_panel(p, |ui| {
+        let mut harness = prw_ui::kit_harness::builder(p, move |ctx| {
+            ctx.set_fonts(prw_ui::fonts::SystemFont::definitions().clone());
+            theme::install(ctx, p);
+            egui_extras::install_image_loaders(ctx);
+        })
+        .with_size(vec2(260.0, 120.0))
+        .build_ui(|ui| {
             let res = widgets::main_button(ui, "Check now");
             res.request_focus();
         });
+        harness.key_press(egui::Key::Tab);
+        harness.run_steps(2);
+        let mut shapes = Vec::new();
+        for clipped in &harness.output().shapes {
+            collect_shapes(&clipped.shape, &mut shapes);
+        }
         let has_focus = shapes.iter().any(|shape| match shape {
             Shape::Rect(rect) => {
                 rect.fill == Color32::TRANSPARENT
@@ -1816,6 +1828,7 @@ fn custom_widgets_report_switch_role_and_paint_focus_rings_and_accessible_info_i
             }
             let _ = (lk, ib);
         });
+    harness.key_press(egui::Key::Tab);
     harness.run_steps(3);
 
     harness.get_by_role_and_label(egui::Role::Switch, "Auto review");

@@ -616,6 +616,28 @@ pub fn tokens(ctx: &Context) -> &'static Palette {
         .unwrap_or(&SPRING_NIGHT)
 }
 
+pub fn window_focused(ctx: &Context) -> bool {
+    ctx.input(|i| i.viewport().focused).unwrap_or(true)
+}
+
+pub fn selected_fill(ctx: &Context) -> Color32 {
+    let t = tokens(ctx);
+    if window_focused(ctx) {
+        t.selected
+    } else {
+        t.inactive_selected()
+    }
+}
+
+pub fn brand_fill(ctx: &Context) -> Color32 {
+    let t = tokens(ctx);
+    if window_focused(ctx) {
+        t.brand
+    } else {
+        t.inactive_brand()
+    }
+}
+
 pub fn dialog_frame(style: &Style) -> Frame {
     Frame::popup(style)
         .inner_margin(DIALOG_PAD)

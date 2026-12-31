@@ -1,4 +1,4 @@
-use super::{disabled_look, focus_ring, solid_when_disabled, tooltip};
+use super::{disabled_look, focus_if, focus_ring, focus_visible, solid_when_disabled, tooltip};
 use crate::icons::Icon;
 use crate::theme::{self, Tone};
 use egui::{self, Align2, Color32, Pos2, Rect, Response, Role, Sense, Stroke, Ui, WidgetInfo};
@@ -34,10 +34,17 @@ fn paint_switch(ui: &mut Ui, on: &mut bool, label: &str, on_chrome: bool) -> Res
     response.widget_info(|| WidgetInfo::selected(Role::Switch, enabled, on_now, label));
     let hovered = enabled && (response.hovered() || theme::forced_hover(ui.ctx()));
     let slide = ui.ctx().animate_bool_with_time(response.id, on_now, 0.1);
+    let active = theme::window_focused(ui.ctx());
     let on_fill = if on_chrome {
-        t.on_chrome_tone(Tone::Green)
-    } else {
+        if active {
+            t.on_chrome_tone(Tone::Green)
+        } else {
+            t.on_chrome_muted
+        }
+    } else if active {
         t.brand_edge
+    } else {
+        t.inactive_brand()
     };
     let off_fill = if on_chrome { t.chrome_active } else { t.face };
     let off_edge = if on_chrome {
@@ -47,7 +54,7 @@ fn paint_switch(ui: &mut Ui, on: &mut bool, label: &str, on_chrome: bool) -> Res
     };
     let hover_edge = if on_chrome { t.on_chrome } else { t.text };
     let off_knob = if on_chrome { t.on_chrome } else { t.muted };
-    let on_knob = if !on_chrome && t.shapes.switch_knob == theme::SwitchKnob::White {
+    let on_knob = if active && !on_chrome && t.shapes.switch_knob == theme::SwitchKnob::White {
         t.knob
     } else {
         theme::ink_on(on_fill)
@@ -82,9 +89,7 @@ fn paint_switch(ui: &mut Ui, on: &mut bool, label: &str, on_chrome: bool) -> Res
     let knob_x = egui::lerp(rect.left() + 8.0..=rect.right() - 8.0, slide);
     ui.painter()
         .circle_filled(Pos2::new(knob_x, rect.center().y), 6.0, knob);
-    if enabled && response.has_focus() {
-        focus_ring(ui, rect, rect.height() * 0.5);
-    }
+    focus_if(ui, &response, rect, rect.height() * 0.5);
     if enabled {
         response.on_hover_cursor(egui::CursorIcon::PointingHand)
     } else {
@@ -130,9 +135,7 @@ pub fn icon_button_sized(
         Rect::from_center_size(rect.center(), egui::Vec2::splat(theme::ICON)),
         colour,
     );
-    if ui.is_enabled() && response.has_focus() {
-        focus_ring(ui, rect, theme::corner());
-    }
+    focus_if(ui, &response, rect, theme::corner());
     tooltip(response, tip)
 }
 
@@ -165,9 +168,7 @@ pub fn chrome_icon_button(ui: &mut Ui, icon: Icon, name: &str, look: &ChromeLook
         Rect::from_center_size(rect.center(), egui::Vec2::splat(theme::POWER_ICON)),
         ink,
     );
-    if ui.is_enabled() && response.has_focus() {
-        focus_ring(ui, rect, theme::corner());
-    }
+    focus_if(ui, &response, rect, theme::corner());
     tooltip(
         response.on_hover_cursor(egui::CursorIcon::PointingHand),
         name,
@@ -200,7 +201,8 @@ pub fn icon_button_ready(
         Rect::from_center_size(rect.center(), egui::Vec2::splat(theme::ICON)),
         colour,
     );
-    if ready && response.has_focus() {
+    let visible = focus_visible(ui.ctx());
+    if ready && response.has_focus() && visible {
         focus_ring(ui, rect, theme::corner());
     }
     tooltip(response, tip)
@@ -251,9 +253,7 @@ fn paint_chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
         theme::regular(theme::CHIP_TEXT),
         ink,
     );
-    if enabled && response.has_focus() {
-        focus_ring(ui, rect, theme::corner());
-    }
+    focus_if(ui, &response, rect, theme::corner());
     if enabled {
         response.on_hover_cursor(egui::CursorIcon::PointingHand)
     } else {
@@ -272,8 +272,14 @@ pub fn main_button_high(ui: &mut Ui, words: &str, height: f32) -> Response {
 fn paint_main_button(ui: &mut Ui, words: &str, height: f32) -> Response {
     let t = theme::tokens(ui.ctx());
     let enabled = ui.is_enabled();
+    let active = theme::window_focused(ui.ctx());
     let disabled = disabled_look(t);
-    let ink = if enabled { t.main_ink } else { disabled.ink };
+    let active_ink = if active {
+        t.main_ink
+    } else {
+        t.inactive_main_ink()
+    };
+    let ink = if enabled { active_ink } else { disabled.ink };
     let galley = ui
         .painter()
         .layout_no_wrap(words.to_owned(), theme::semibold(theme::BODY), ink);
@@ -286,10 +292,12 @@ fn paint_main_button(ui: &mut Ui, words: &str, height: f32) -> Response {
     let (rect, response) = ui.allocate_exact_size(size, sense);
     response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, words));
     let hovered = enabled && (response.hovered() || theme::forced_hover(ui.ctx()));
-    let fill = match (enabled, hovered) {
-        (false, _) => disabled.fill,
-        (true, true) => t.main_hover,
-        (true, false) => t.main_fill,
+    let fill = match (enabled, hovered, active) {
+        (false, _, _) => disabled.fill,
+        (true, true, true) => t.main_hover,
+        (true, false, true) => t.main_fill,
+        (true, true, false) => t.inactive_main_hover(),
+        (true, false, false) => t.inactive_main_fill(),
     };
     let stroke = if !enabled {
         Stroke::new(theme::KIT_STROKE, disabled.edge)
@@ -305,11 +313,12 @@ fn paint_main_button(ui: &mut Ui, words: &str, height: f32) -> Response {
         stroke,
         egui::StrokeKind::Inside,
     );
-    if enabled && response.has_focus() {
+    let visible = focus_visible(ui.ctx());
+    if enabled && response.has_focus() && visible {
         ui.painter().rect_stroke(
             rect.shrink(theme::TIGHT_GAP),
             theme::corner(),
-            Stroke::new(theme::KIT_STROKE, t.main_ink),
+            Stroke::new(theme::KIT_STROKE, active_ink),
             egui::StrokeKind::Inside,
         );
     }
@@ -392,9 +401,7 @@ fn paint_words(ui: &mut Ui, text: &str, external: bool, tone: Tone) -> Response 
     };
     let at = ui.layout().align_size_within_rect(galley.size(), rect).min;
     ui.painter().galley(at, galley, colour);
-    if enabled && response.has_focus() {
-        focus_ring(ui, rect, theme::corner());
-    }
+    focus_if(ui, &response, rect, theme::corner());
     if enabled {
         response.on_hover_cursor(egui::CursorIcon::PointingHand)
     } else {

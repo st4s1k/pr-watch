@@ -530,9 +530,9 @@ impl List<'_> {
         };
         if is_selected {
             let bg = if Self::has_edge(card) {
-                egui::Shape::rect_filled(rect, theme::NO_GAP, t.selected)
+                egui::Shape::rect_filled(rect, theme::NO_GAP, theme::selected_fill(ui.ctx()))
             } else {
-                prw_ui::widgets::picked_shape(t, rect, theme::NO_GAP)
+                prw_ui::widgets::picked_shape_in(ui, rect, theme::NO_GAP)
             };
             ui.painter().set(bg_slot, bg);
         } else if response.hovered() || drawn.link_hovered {

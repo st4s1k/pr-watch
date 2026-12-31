@@ -383,6 +383,53 @@ impl Palette {
         self.panel.lerp_to_gamma(self.mark(ink), wash)
     }
 
+    pub fn inactive_selected(&self) -> Color32 {
+        if is_dark(self) {
+            self.raised
+        } else {
+            mix(self.bg, self.edge, 55)
+        }
+    }
+
+    pub fn inactive_picked(&self) -> Color32 {
+        if is_dark(self) {
+            mix(self.bg, self.raised, 65)
+        } else {
+            mix(self.bg, self.edge, 40)
+        }
+    }
+
+    pub fn inactive_brand(&self) -> Color32 {
+        self.raised_edge
+    }
+
+    pub fn inactive_main_fill(&self) -> Color32 {
+        if super::contrast(super::ink_on(self.muted), self.muted) >= 4.5
+            && super::contrast(self.muted, self.bg) >= 3.0
+            && super::contrast(self.muted, self.panel) >= 3.0
+        {
+            return self.muted;
+        }
+        for pct in (10..=100).step_by(10) {
+            let cand = mix(self.muted, self.text, pct);
+            if super::contrast(super::ink_on(cand), cand) >= 4.5
+                && super::contrast(cand, self.bg) >= 3.0
+                && super::contrast(cand, self.panel) >= 3.0
+            {
+                return cand;
+            }
+        }
+        self.raised_edge
+    }
+
+    pub fn inactive_main_ink(&self) -> Color32 {
+        super::ink_on(self.inactive_main_fill())
+    }
+
+    pub fn inactive_main_hover(&self) -> Color32 {
+        mix(self.inactive_main_fill(), self.text, 20)
+    }
+
     pub fn mark(&self, ink: Color32) -> Color32 {
         if ink == self.builds {
             return if is_dark(self) {

@@ -1,5 +1,5 @@
 use crate::theme;
-use crate::widgets::picked_shape;
+use crate::widgets::{focus_visible, picked_shape_in};
 use egui::{
     vec2, Align, Button, Color32, IntoAtoms, Layout, Response, Shape, Stroke, StrokeKind,
     TextWrapMode, Ui, Vec2,
@@ -33,8 +33,9 @@ impl MenuRow {
     fn ground(&self, ui: &Ui, res: &Response) -> Shape {
         let t = theme::tokens(ui.ctx());
         let corner = theme::corner();
+        let visible = focus_visible(ui.ctx());
         let lit = res.hovered()
-            || res.has_focus()
+            || (res.has_focus() && visible)
             || res.is_pointer_button_down_on()
             || theme::forced_hover(ui.ctx());
         match (self.picked, lit) {
@@ -42,9 +43,9 @@ impl MenuRow {
             (false, true) => {
                 Shape::rect_filled(res.rect, corner, ui.visuals().widgets.hovered.bg_fill)
             }
-            (true, false) => picked_shape(t, res.rect, corner),
+            (true, false) => picked_shape_in(ui, res.rect, corner),
             (true, true) => Shape::Vec(vec![
-                picked_shape(t, res.rect, corner),
+                picked_shape_in(ui, res.rect, corner),
                 Shape::rect_stroke(
                     res.rect,
                     corner,

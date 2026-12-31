@@ -320,7 +320,7 @@ impl TerminalPane<'_> {
         if range.from == range.to || snapshot.rows.is_empty() {
             return;
         }
-        let t = theme::tokens(ui.ctx());
+        let fill = theme::selected_fill(ui.ctx());
         let last_row = range.to.row.min(snapshot.rows.len().saturating_sub(1));
         for row_idx in range.from.row..=last_row {
             let line_len = snapshot.rows[row_idx]
@@ -342,7 +342,7 @@ impl TerminalPane<'_> {
                 let x1 = top.x + end.to_f32().unwrap_or_default() * metrics.width;
                 let y = top.y + row_idx.to_f32().unwrap_or_default() * metrics.height;
                 let rect = Rect::from_min_max(Pos2::new(x0, y), Pos2::new(x1, y + metrics.height));
-                ui.painter().rect_filled(rect, 0.0, t.selected);
+                ui.painter().rect_filled(rect, 0.0, fill);
             }
         }
     }

@@ -289,20 +289,21 @@ pub fn switch(ui: &mut Ui, on: &mut bool, name: &str, hover: &str) -> Response {
     if ui.is_rect_visible(rect) {
         let how_on = ui.ctx().animate_bool_responsive(res.id, *on);
         let hovered = res.hovered() || theme::forced_hover(ui.ctx());
-        let edge = if *on {
-            if hovered {
-                t.text
-            } else {
-                t.blue
-            }
-        } else if hovered {
+        let on_fill = if theme::window_focused(ui.ctx()) {
+            t.blue
+        } else {
+            t.inactive_brand()
+        };
+        let edge = if hovered {
             t.text
+        } else if *on {
+            on_fill
         } else {
             t.raised_edge
         };
-        let mut track = t.raised.lerp_to_gamma(t.blue, how_on);
+        let mut track = t.raised.lerp_to_gamma(on_fill, how_on);
         let mut ring = edge;
-        let mut knob = t.muted.lerp_to_gamma(theme::ink_on(t.blue), how_on);
+        let mut knob = t.muted.lerp_to_gamma(theme::ink_on(on_fill), how_on);
         if !ui.is_enabled() {
             let disabled = disabled_look(t);
             (track, ring, knob) = (disabled.fill, disabled.edge, disabled.ink);

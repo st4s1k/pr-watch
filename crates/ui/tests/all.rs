@@ -5,6 +5,7 @@ mod chatbutton;
 mod codespan;
 mod collision;
 mod controls;
+mod focus;
 mod foldhead;
 mod icons;
 mod kit;

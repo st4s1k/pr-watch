@@ -144,7 +144,7 @@ impl Look<'_> {
                             eframe::egui::vec2(tab.width(), theme::CHOSEN_LINE),
                         ),
                         theme::NO_GAP,
-                        t.brand,
+                        theme::brand_fill(ui.ctx()),
                     );
                 }
                 ui.set_height(theme::HEAD_ROW);

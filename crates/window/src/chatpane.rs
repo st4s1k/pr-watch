@@ -222,9 +222,10 @@ impl ChatPane<'_> {
         let (rect, response) =
             ui.allocate_exact_size(Vec2::new(width, theme::TAB_RAIL_ROW), Sense::click());
         response.widget_info(|| WidgetInfo::selected(Role::Button, true, active, side.label()));
-        let hovered = response.hovered() || response.has_focus();
+        let visible = widgets::focus_visible(ui.ctx());
+        let hovered = response.hovered() || (response.has_focus() && visible);
         let shape = if active {
-            widgets::picked_shape(t, rect, theme::corner())
+            widgets::picked_shape_in(ui, rect, theme::corner())
         } else if hovered {
             Shape::rect_filled(rect, theme::corner(), ui.visuals().widgets.hovered.bg_fill)
         } else {

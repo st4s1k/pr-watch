@@ -47,7 +47,11 @@ impl TabList<'_> {
             .iter()
             .map(|(title, _)| TabStrip::name_width(ui, title))
             .fold(theme::TAB_LIST_WIDTH - around, f32::max);
-        let washes = Washes::unedged(crate::theme::tokens(ui.ctx()), ui.visuals());
+        let washes = Washes::unedged(
+            crate::theme::tokens(ui.ctx()),
+            ui.visuals(),
+            crate::theme::window_focused(ui.ctx()),
+        );
         let mut go = None;
         for (at, (title, _)) in self.strip.tabs.iter().enumerate() {
             let label = format!("Open {title}");

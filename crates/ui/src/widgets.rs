@@ -24,6 +24,13 @@ pub use tooltip::{disabled_tooltip, record_header, tooltip};
 
 const ARC: u8 = 5;
 const BUSY_FADE: &str = "prw-busy-fade";
+const FOCUS_MODE: &str = "prw-focus-mode";
+
+#[derive(Clone, Copy)]
+struct FocusMode {
+    pass: u64,
+    keyboard: bool,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Mark {
@@ -124,7 +131,8 @@ pub fn chosen(ui: &Ui, on: bool, response: Response) -> Response {
     if on && t.shapes.chosen_mark == theme::ChosenMark::TopLine {
         let r = response.rect;
         let top = Rect::from_min_size(r.min, egui::vec2(r.width(), theme::CHOSEN_LINE));
-        ui.painter().rect_filled(top, theme::NO_GAP, t.brand);
+        ui.painter()
+            .rect_filled(top, theme::NO_GAP, theme::brand_fill(ui.ctx()));
     }
     response
 }
@@ -132,22 +140,51 @@ pub fn chosen(ui: &Ui, on: bool, response: Response) -> Response {
 pub fn radio_ink(ui: &mut Ui, on: bool) {
     let t = theme::tokens(ui.ctx());
     if on && t.shapes.radio_ink == theme::RadioInk::Brand {
+        let ink = if theme::window_focused(ui.ctx()) {
+            t.brand_edge
+        } else {
+            t.inactive_brand()
+        };
         let w = &mut ui.visuals_mut().widgets;
         for state in [&mut w.inactive, &mut w.hovered, &mut w.active] {
-            state.fg_stroke.color = t.brand_edge;
+            state.fg_stroke.color = ink;
         }
     }
 }
 
-pub fn picked_shape(t: &Palette, rect: Rect, corner: impl Into<egui::CornerRadius>) -> Shape {
+fn picked_shape_for(
+    t: &Palette,
+    active: bool,
+    rect: Rect,
+    corner: impl Into<egui::CornerRadius>,
+) -> Shape {
+    let fill = if active {
+        t.selected
+    } else {
+        t.inactive_selected()
+    };
     if t.shapes.picked_row == theme::PickedRow::Bar {
         let bar = Rect::from_min_size(rect.min, egui::vec2(theme::PICKED_BAR, rect.height()));
+        let accent = if active { t.brand } else { t.inactive_brand() };
         return Shape::Vec(vec![
-            Shape::rect_filled(rect, theme::NO_GAP, t.selected),
-            Shape::rect_filled(bar, theme::NO_GAP, t.brand),
+            Shape::rect_filled(rect, theme::NO_GAP, fill),
+            Shape::rect_filled(bar, theme::NO_GAP, accent),
         ]);
     }
-    Shape::rect_filled(rect, corner, t.selected)
+    Shape::rect_filled(rect, corner, fill)
+}
+
+pub fn picked_shape(t: &Palette, rect: Rect, corner: impl Into<egui::CornerRadius>) -> Shape {
+    picked_shape_for(t, true, rect, corner)
+}
+
+pub fn picked_shape_in(ui: &Ui, rect: Rect, corner: impl Into<egui::CornerRadius>) -> Shape {
+    picked_shape_for(
+        theme::tokens(ui.ctx()),
+        theme::window_focused(ui.ctx()),
+        rect,
+        corner,
+    )
 }
 
 pub fn picked_line(ui: &mut Ui, picked: bool, text: impl Into<egui::WidgetText>) -> Response {
@@ -267,6 +304,74 @@ pub(crate) fn solid_when_disabled<R>(ui: &mut Ui, draw: impl FnOnce(&mut Ui) -> 
     drawn
 }
 
+fn editing_text(ctx: &egui::Context) -> bool {
+    ctx.memory(egui::Memory::focused)
+        .is_some_and(|id| egui::text_edit::TextEditState::load(ctx, id).is_some())
+}
+
+pub fn focus_visible(ctx: &egui::Context) -> bool {
+    let pass = ctx.cumulative_pass_nr();
+    let key = Id::unique(FOCUS_MODE);
+    let cached = ctx.data(|d| d.get_temp::<FocusMode>(key));
+    let keyboard = if let Some(state) = cached.filter(|s| s.pass == pass) {
+        state.keyboard
+    } else {
+        let mut mode = cached.is_some_and(|s| s.keyboard);
+        let editing = editing_text(ctx);
+        ctx.input(|i| {
+            let mut saw_pointer_event = false;
+            for event in &i.events {
+                match event {
+                    egui::Event::PointerButton { pressed: true, .. } => {
+                        mode = false;
+                        saw_pointer_event = true;
+                    }
+                    egui::Event::Key {
+                        key,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } => {
+                        let plain = !modifiers.command
+                            && !modifiers.ctrl
+                            && !modifiers.alt
+                            && !modifiers.mac_cmd;
+                        if plain {
+                            match key {
+                                egui::Key::Tab => mode = true,
+                                egui::Key::ArrowUp
+                                | egui::Key::ArrowDown
+                                | egui::Key::ArrowLeft
+                                | egui::Key::ArrowRight
+                                    if !editing =>
+                                {
+                                    mode = true;
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if !saw_pointer_event && i.pointer.any_pressed() {
+                mode = false;
+            }
+        });
+        ctx.data_mut(|d| {
+            d.insert_temp(
+                key,
+                FocusMode {
+                    pass,
+                    keyboard: mode,
+                },
+            )
+        });
+        mode
+    };
+    keyboard && theme::window_focused(ctx)
+}
+
 pub fn focus_ring(ui: &Ui, rect: Rect, radius: impl Into<egui::CornerRadius>) {
     let t = theme::tokens(ui.ctx());
     ui.painter().rect_stroke(
@@ -278,7 +383,8 @@ pub fn focus_ring(ui: &Ui, rect: Rect, radius: impl Into<egui::CornerRadius>) {
 }
 
 pub fn focus_if(ui: &Ui, res: &Response, rect: Rect, radius: impl Into<egui::CornerRadius>) {
-    if ui.is_enabled() && res.has_focus() {
+    let visible = focus_visible(ui.ctx());
+    if ui.is_enabled() && res.has_focus() && visible {
         focus_ring(ui, rect, radius);
     }
 }
@@ -289,7 +395,8 @@ pub fn info_icon(ui: &mut Ui, name: &str, more: &str) {
     }
     let t = theme::tokens(ui.ctx());
     let (rect, res) = ui.allocate_exact_size(egui::Vec2::splat(theme::ICON), Sense::click());
-    let focused = res.has_focus();
+    let visible = focus_visible(ui.ctx());
+    let focused = res.has_focus() && visible;
     let hovered = res.hovered() || focused || theme::forced_hover(ui.ctx());
     if hovered {
         ui.painter().rect_filled(rect, theme::corner(), t.hover);

@@ -1,4 +1,4 @@
-use super::{caret, cut_words, focus_ring, tooltip, truncated};
+use super::{caret, cut_words, focus_if, tooltip, truncated};
 use crate::controls;
 use crate::theme;
 use egui::{self, Color32, Pos2, Rect, Role, Sense, Stroke, Ui, WidgetInfo};
@@ -81,9 +81,7 @@ pub fn group_fold(ui: &mut Ui, title: &str, count: &str, note: &str, open: &mut 
     if response.hovered() || theme::forced_hover(ui.ctx()) {
         ui.painter().rect_filled(rect, theme::NO_GAP, t.hover);
     }
-    if ui.is_enabled() && response.has_focus() {
-        focus_ring(ui, rect, theme::corner());
-    }
+    focus_if(ui, &response, rect, theme::corner());
     let caret_x = rect.left() + theme::PAD + theme::TREE_STEP;
     caret(
         ui,
@@ -172,9 +170,7 @@ fn header_row(
         ui.painter()
             .hline(rect.x_range(), y, Stroke::new(theme::KIT_STROKE, t.edge));
     }
-    if ui.is_enabled() && response.has_focus() {
-        focus_ring(ui, rect, theme::corner());
-    }
+    focus_if(ui, &response, rect, theme::corner());
     caret(
         ui,
         Pos2::new(

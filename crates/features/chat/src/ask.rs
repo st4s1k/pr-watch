@@ -8,6 +8,7 @@ use prw_sessions::wait::Wait;
 use prw_sessions::Session;
 use prw_store::chat::Chat;
 use prw_store::store::{params, AsRx, Db, Row, SqlResult};
+use prw_types::outside::Outside;
 use prw_types::SessionId;
 
 const NO_ANSWER: i64 = 10 * 60;
@@ -422,13 +423,19 @@ impl Ask {
             .map_or(0, |at| at + 1);
         messages[from..]
             .iter()
-            .filter(|one| one["fields"]["from"].is_string())
-            .map(|one| {
-                format!(
+            .filter_map(|one| {
+                let sender = one["fields"]["from"].as_str()?;
+                let kind = if sender == "Jira" {
+                    "jira-comment"
+                } else {
+                    "chat-turn"
+                };
+                let text = one["text"].as_str().unwrap_or("");
+                Some(format!(
                     "{}: {}",
-                    one["fields"]["from"].as_str().unwrap_or(""),
-                    one["text"].as_str().unwrap_or("")
-                )
+                    Outside::escape_attr(sender),
+                    Outside::wrap(kind, None, text)
+                ))
             })
             .collect::<Vec<_>>()
             .join(" | ")

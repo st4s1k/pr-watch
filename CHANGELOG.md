@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Wrap non-user chat turns in live replies-since-you prompts
+
+- **Fixed** Live chat sessions now wrap unread `Jira`, `Triage`, and background session replies inside `<outside-text>` before sending your next message.
+- **Fixed** Live summaries now escape sender labels so external comments cannot break out of `<outside-text>` tags.
+
 ### Block backslash token globs and unquoted sed/option wildcards in guard
 
 - **Fixed** The tool guard now refuses backslash glob patterns that target `tokens` folders, including mixed separators and escaped letters in `tokens`.

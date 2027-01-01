@@ -30,6 +30,7 @@ Fresh installs open with **Detail** closed and the right bar icon-only; saved la
 | **Start** / **Start &lt;KEY&gt;** / **Build it** | Plans a ticket, starts the next unblocked subtask of a started story, or builds a ready plan. |
 | **Resume** / **Stop** | Resumes an ended or **Waiting for gate** ticket, or stops the running session (asking first) while keeping branch, worktree, and plan. |
 | **Move** / **Not now** | Confirms or dismisses a suggested Jira status transition. |
+| **Unblock** | Clears Flagged and moves a Blocked ticket with no open blockers to To Do in **Waiting for you**. |
 | **Claim** | Ends another session's hold on the ticket or PR after confirming. |
 | **Start in my session** | Opens your own AI session on the ticket with your configured skill, keeping PR Watch hands-off. |
 | **Open terminal** / **Chat** | Views the running session screen in **Sessions**, or opens the ticket's **Chat** tab (amber or blue dot marks updates). |
@@ -54,7 +55,7 @@ Fresh installs open with **Detail** closed and the right bar icon-only; saved la
 
 - **Start modes.** **Start** asks whether to stop after opening the PR (**Build it, then I decide**) or turn on **Auto-fix** and **Auto-push** (**Fully automatic**). Each ticket also has its own **Fully automatic** switch in **Detail**.
 - **Repo choice and multi-repo.** PR Watch picks the repo from existing PRs, `[Tag]`, component, or matching symbols, and asks if unsure. Plans spanning a second watched repo start a second session there automatically.
-- **Subtasks and sorting.** Unassigned story subtasks sort into yours or teammates' automatically. Your subtasks run one at a time in dependency order and open draft PRs on `main` or a needed PR's branch. Once a story has started work, its button reads **Start &lt;KEY&gt;** for the next ready subtask, skipping Jira-blocked or Flagged subtasks. Ready subtasks also show **Start** directly, and held subtasks show a disabled **Start** with the reason in **Detail**. Work stops if Jira reassigns or closes the ticket.
+- **Subtasks and sorting.** Unassigned story subtasks sort into yours or teammates' automatically. Your subtasks run one at a time in dependency order and open draft PRs on `main` or a needed PR's branch. Once a story has started work, its button reads **Start &lt;KEY&gt;** for the next unblocked subtask. Ready subtasks also show **Start** directly, and starting a Flagged ticket or subtask with no open blockers clears Flagged in Jira. When a Blocked or Flagged ticket has no open blockers, **Waiting for you** shows **Unblock** to clear Flagged and move it to To Do. Held subtasks show a disabled **Start** with the reason in **Detail**. Work stops if Jira reassigns or closes the ticket.
 - **Automation switches.** Settings › Tickets offers **Plan by itself**, **Build by itself**, and **Fully automatic** inside working hours, and sets **Sessions at once** (1 to 4). **Your instructions** in Settings › AI provider adds repo rules.
 - **Claims.** Starting a ticket with **Start in my session** claims it and pauses PR Watch's automation until you take it back with **Claim**.
 

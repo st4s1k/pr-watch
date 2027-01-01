@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Docs match the app: Health, panels, Unblock, and auth
+
+- **Changed** Nothing changes for you, only docs and the `prw-pr-review` skill. Nine doc pages now match v1.475.0
+  across **Health**, **Welcome**, **Unblock**, **Detail**, shortcuts, AI providers, and git auth.
+- **Changed** `skills-prw/prw-pr-review/SKILL.md` now names the **Errors** panel instead of the Errors tab.
+
 ### Close remaining local git config bypasses in HTTPS auth
 
 - **Fixed** Signed HTTPS `git` commands now clear `core.alternateRefsCommand` so a local repository cannot run a shell command with the `Authorization` header.

@@ -50,7 +50,7 @@ Sits after open errors and starts folded when every check is green. It opens on 
 
 - **Each repo**: it reads, or it is red; amber **not reached** when the network or VPN is out.
 - **GitHub login on each host**: signed in as you, or red; amber **not reached** while the network is out.
-- **Background reviews**, while on: whether one can start, and which one runs. Turns amber from a week before Claude Code's sign-in ends, with a button to sign in again. Also amber when a program gave no answer to its sign-in check: **no answer since** the time, and why. PR Watch keeps what it knew and looks again at the next check; **Check again** looks now. Never red, with no sign-in button.
+- **Background reviews (\<provider\>)**, one row per configured CLI while background reviews are on. It checks whether a session can start and which CLI runs. A row turns amber a week before that CLI's sign-in ends, with a button to sign in again. It also turns amber when the CLI gave no answer to its sign-in check, showing **no answer since** the time and why. PR Watch keeps what it knew and checks again next time, or when you press **Check again**. It stays amber rather than red and shows no sign-in button.
 - **State folder**: can it be written, also on a full disk.
 - **Config**: `config.json` checked as ⚙ Settings checks it.
 - **Updates**: the last look for a new release; goes amber when an update check fails.

@@ -22,7 +22,7 @@ PRs group under the first Jira ticket key found in their branch or title. Groups
 
 ## A card
 
-Each PR row shows its mark, title, repo link, size, age, and current state word. Required checks that are running show **Waits for check - test** with a hollow ring. Failing required checks show **Check failed - \<name\>** or **N checks failed** with a red dot. Open a card in **Detail** to see its four steps and open **Not ready** items first. **Review** starts open when it has findings and folded when empty, while **Reviewers**, **Plan**, and **Automation** start folded. When a repo did not answer at the last check, the row ends with how old its cards are ("read 12 min ago").
+Each PR row shows its mark, title, repo link, size, age, and current state word. Required checks that are running show **Waits for check - test** with a hollow ring. Failing required checks show **Check failed - \<name\>** or **N checks failed** with a red dot. Open a card in **Detail** to see its compact horizontal four-stage strip with hover details and open **Not ready** items first. **Review** starts open when it has findings and folded when empty, while **Reviewers**, **Plan**, and **Automation** start folded. When a repo did not answer at the last check, the row ends with how old its cards are ("read 12 min ago").
 
 | Mark and color | Meaning |
 |---|---|
@@ -31,7 +31,9 @@ Each PR row shows its mark, title, repo link, size, age, and current state word.
 | Blue dot | A private review or check runs now. |
 | Hollow ring | Queued, **Waiting for gate** during a usage gate, waits on a base change, running required checks, or all clear (**All handled** or **Nothing found**). |
 
-| Step | What it shows |
+Point at any stage in the compact horizontal strip to see its full details.
+
+| Stage | What its summary and hover details show |
 |---|---|
 | **Review** | Private review time and findings found, or live nine-step progress while running. |
 | **Fix** | How many findings are settled, or which session owns the PR. |
@@ -60,7 +62,7 @@ When **Not ready** reaches zero, the card turns green and reads **Ready to merge
 
 ## Chat
 
-Every PR, story, subtask, and repo row has a chat icon, and opened cards put **Chat** first. Click **Ask ›** on any finding or comment row to open the chat with that row quoted. Your first message starts the session, and opening the panel starts nothing.
+PR, story, and subtask rows show their **Chat** and **Detail** buttons on hover, selection, or focus. Repo rows also have a chat icon, and opened cards put **Chat** first. Click **Ask ›** on any finding or comment row to open the chat with that row quoted. Your first message starts the session, and opening the panel starts nothing.
 
 ![A PR chat opened beside the card with a finding quoted in the message box](my-prs-chat.png)
 

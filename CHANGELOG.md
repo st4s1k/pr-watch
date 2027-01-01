@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Closed more ways to leak the GitHub token over git HTTPS
+- **Fixed** A repo setting can no longer send your GitHub token to a server with unverified TLS. This covered an
+  extra trailing slash in a URL, a second push URL, a submodule and a bundle URI. PR Watch now pins every URL of
+  a remote. It refuses a second URL on another host. Fetch and push no longer enter submodules.
+- **Fixed** PR Watch's own fetch and push in its managed checkouts now refuse repo-local `http.sslCAInfo`,
+  `http.proxy` and `remote.<name>.proxy` settings. Your global `~/.gitconfig` still applies.
+
 ### Refuse backslash directory and wildcard prefix globs in guard
 
 - **Fixed** The guard now refuses `Glob` and `Grep` patterns that use backslashes as directory

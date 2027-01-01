@@ -112,6 +112,7 @@ impl GitRemote<'_> {
             &[
                 "push",
                 "--quiet",
+                "--recurse-submodules=no",
                 &lease,
                 "--end-of-options",
                 "origin",
@@ -128,6 +129,7 @@ impl GitRemote<'_> {
             &[
                 "push",
                 "--quiet",
+                "--recurse-submodules=no",
                 "-u",
                 "--end-of-options",
                 "origin",
@@ -151,10 +153,16 @@ impl GitRemote<'_> {
     }
 
     pub(super) fn fetch(&self, dir: &Path, refs: &[String]) -> Result<(), Failed> {
-        let args: Vec<&str> = ["fetch", "--quiet", "--end-of-options", "origin"]
-            .into_iter()
-            .chain(refs.iter().map(String::as_str))
-            .collect();
+        let args: Vec<&str> = [
+            "fetch",
+            "--quiet",
+            "--no-recurse-submodules",
+            "--end-of-options",
+            "origin",
+        ]
+        .into_iter()
+        .chain(refs.iter().map(String::as_str))
+        .collect();
         self.fetched(dir, "origin", &args)
     }
 
@@ -167,6 +175,7 @@ impl GitRemote<'_> {
                 "fetch",
                 "--quiet",
                 "--no-tags",
+                "--no-recurse-submodules",
                 "--end-of-options",
                 "origin",
                 &remote,
@@ -180,10 +189,17 @@ impl GitRemote<'_> {
         remote: &str,
         refs: &[String],
     ) -> Result<(), Failed> {
-        let args: Vec<&str> = ["fetch", "--quiet", "--no-tags", "--end-of-options", remote]
-            .into_iter()
-            .chain(refs.iter().map(String::as_str))
-            .collect();
+        let args: Vec<&str> = [
+            "fetch",
+            "--quiet",
+            "--no-tags",
+            "--no-recurse-submodules",
+            "--end-of-options",
+            remote,
+        ]
+        .into_iter()
+        .chain(refs.iter().map(String::as_str))
+        .collect();
         self.fetched(dir, remote, &args)
     }
 
@@ -195,7 +211,17 @@ impl GitRemote<'_> {
     }
 
     pub(super) fn fetch_prune(&self, dir: &Path) -> Result<(), Failed> {
-        self.fetched(dir, "origin", &["fetch", "--quiet", "--prune", "origin"])
+        self.fetched(
+            dir,
+            "origin",
+            &[
+                "fetch",
+                "--quiet",
+                "--prune",
+                "--no-recurse-submodules",
+                "origin",
+            ],
+        )
     }
 
     pub(super) fn origin_symrefs(&self, dir: &Path) -> Result<String, Failed> {
@@ -225,31 +251,33 @@ impl GitRemote<'_> {
         self.git.run(dir, &["remote", "get-url", "origin"]).ok()
     }
 
-    pub(super) fn resolved_url(&self, dir: &Path, remote: &str, is_push: bool) -> Option<String> {
+    pub(super) fn resolved_urls(&self, dir: &Path, remote: &str, is_push: bool) -> Vec<String> {
         if remote.is_empty() {
-            return None;
+            return Vec::new();
         }
         if remote.contains("://") {
-            return Some(remote.to_string());
+            return vec![remote.to_string()];
         }
         let args: &[&str] = if is_push {
-            &["remote", "get-url", "--push", "--", remote]
+            &["remote", "get-url", "--push", "--all", "--", remote]
         } else {
-            &["remote", "get-url", "--", remote]
+            &["remote", "get-url", "--all", "--", remote]
         };
-        match self.git.run_scrubbed(dir, args) {
-            Ok(url) if !url.is_empty() => Some(url),
-            Ok(_) => None,
+        let listed = match self.git.run_scrubbed(dir, args) {
+            Ok(out) => out,
+            Err(_) if remote.starts_with('-') => return Vec::new(),
             Err(_) => {
-                if remote.starts_with('-') {
-                    return None;
-                }
                 let key = format!("remote.{remote}.url");
-                match self.git.run_scrubbed(dir, &["config", "--get", &key]) {
-                    Ok(url) if !url.is_empty() => Some(url),
-                    Ok(_) | Err(_) => None,
-                }
+                self.git
+                    .run_scrubbed(dir, &["config", "--get", &key])
+                    .unwrap_or_default()
             }
-        }
+        };
+        listed
+            .lines()
+            .map(str::trim)
+            .filter(|url| !url.is_empty())
+            .map(String::from)
+            .collect()
     }
 }

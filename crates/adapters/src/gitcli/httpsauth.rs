@@ -1,4 +1,5 @@
 use std::fmt;
+use std::path::Path;
 use std::process::Command;
 
 use base64::engine::general_purpose::STANDARD;
@@ -34,7 +35,7 @@ struct Header {
 
 pub(super) struct HttpsAuth {
     header: Option<Header>,
-    urls: Vec<String>,
+    pub(super) urls: Vec<String>,
     remote: Option<String>,
 }
 
@@ -65,7 +66,7 @@ impl HttpsAuth {
             return Vec::new();
         }
         let trailing = (trimmed.len() - base.len()).max(1);
-        (0..=trailing)
+        (0..=trailing + 1)
             .map(|slashes| format!("{base}{}", "/".repeat(slashes)))
             .collect()
     }
@@ -82,6 +83,20 @@ impl HttpsAuth {
             || var.eq_ignore_ascii_case("sslCAPath")
             || var.eq_ignore_ascii_case("proxySSLCAInfo")
             || var.eq_ignore_ascii_case("sslBackend")
+    }
+
+    pub(super) fn is_blocked_proxy_config_key(key: &str) -> bool {
+        let Some((section, rest)) = key.split_once('.') else {
+            return false;
+        };
+        let var = rest.rsplit('.').next().unwrap_or(rest);
+        var.eq_ignore_ascii_case("proxy")
+            && (section.eq_ignore_ascii_case("http") || section.eq_ignore_ascii_case("remote"))
+    }
+
+    pub(super) fn in_managed_checkout(state_dir: Option<&StateDir>, dir: &Path) -> bool {
+        let canon = |path: &Path| path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        state_dir.is_some_and(|state| canon(dir).starts_with(canon(&state.checkouts())))
     }
 
     pub(super) fn with_remote(mut self, remote: &str) -> Self {
@@ -106,6 +121,47 @@ impl HttpsAuth {
                 }
             }
         })
+    }
+
+    pub(super) fn for_urls(urls: &[String], state_dir: Option<&StateDir>) -> Result<Self, Failed> {
+        Self::for_urls_with(urls, |authority| {
+            match Keychain::for_optional(state_dir).get_github(authority) {
+                Ok(token) => token,
+                Err(why) => {
+                    tracing::debug!(%why, "could not read git HTTPS token");
+                    None
+                }
+            }
+        })
+    }
+
+    pub(super) fn for_urls_with(
+        urls: &[String],
+        lookup: impl FnOnce(&str) -> Option<String>,
+    ) -> Result<Self, Failed> {
+        let Some((primary, rest)) = urls.split_first() else {
+            return Ok(Self::none());
+        };
+        let mut auth = Self::for_url_with(primary, lookup);
+        if auth.header.is_some() {
+            let authority = Self::https_authority(primary);
+            if rest
+                .iter()
+                .any(|url| Self::https_authority(url) != authority)
+            {
+                return Err(Failed::Said(
+                    "refused secondary git URL off the signed HTTPS authority".to_string(),
+                ));
+            }
+        }
+        for url in rest {
+            for pinned in Self::pinned_urls(url) {
+                if !auth.urls.contains(&pinned) {
+                    auth.urls.push(pinned);
+                }
+            }
+        }
+        Ok(auth)
     }
 
     pub(super) fn for_url_with(url: &str, lookup: impl FnOnce(&str) -> Option<String>) -> Self {
@@ -245,6 +301,9 @@ impl HttpsAuth {
         if self.header.is_some() {
             configs.push(("core.sshCommand".to_string(), String::new()));
             configs.push(("core.gitProxy".to_string(), String::new()));
+            configs.push(("fetch.recurseSubmodules".to_string(), "false".to_string()));
+            configs.push(("push.recurseSubmodules".to_string(), "no".to_string()));
+            configs.push(("transfer.bundleURI".to_string(), "false".to_string()));
             for url in &self.urls {
                 configs.push((format!("http.{url}.sslVerify"), "true".to_string()));
             }

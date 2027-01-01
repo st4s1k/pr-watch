@@ -686,12 +686,14 @@ fn gitcli_command_disables_hooks_fsmonitor_and_external_diff_and_guards_fetch_an
         );
     }
     assert!(
-        lines[0].contains("remote get-url -- origin"),
+        lines[0].contains("remote get-url --all -- origin"),
         "{}",
         lines[0]
     );
     assert!(
-        lines[1].contains("fetch --quiet --end-of-options origin --upload-pack=sh -f"),
+        lines[1].contains(
+            "fetch --quiet --no-recurse-submodules --end-of-options origin --upload-pack=sh -f"
+        ),
         "{}",
         lines[1]
     );
@@ -1042,9 +1044,9 @@ fn remote_git_calls_pass_host_scoped_https_auth_via_env_in_agent_sessions() {
     for (index, (call, (key, header, token, b64))) in calls.iter().zip(expected.iter()).enumerate()
     {
         let expected_count = if index + 1 == expected.len() {
-            "15"
+            "21"
         } else {
-            "16"
+            "22"
         };
         assert_eq!(call["PROMPT"], "0", "{call:?}");
         assert_eq!(call["COUNT"], expected_count, "{call:?}");
@@ -1142,7 +1144,7 @@ fn remote_git_creds_are_scoped_to_https_origin_and_redacted_from_errors_and_span
     let calls = parse_records(&recorded);
     assert_eq!(calls.len(), 6, "{recorded}");
     let expected_count = if prw_core::session::env::in_agent_session() {
-        "10"
+        "12"
     } else {
         "3"
     };
@@ -1474,7 +1476,7 @@ fn https_auth_scrubs_dangerous_env_pins_ssl_and_config_and_redacts_stdout() {
         "PATH not pinned: {}",
         call["PATH"]
     );
-    assert_eq!(call["COUNT"], "16", "{call:?}");
+    assert_eq!(call["COUNT"], "22", "{call:?}");
     assert_eq!(call["K2"], "http.sslVerify", "{call:?}");
     assert_eq!(call["V2"], "true", "{call:?}");
     assert!(
@@ -1627,7 +1629,11 @@ fn git_common_dir_cannot_inject_remote_askpass_or_exfiltrate_https_token() {
     std::env::set_var("GIT_COMMON_DIR", &common);
 
     let git = GitCli::with_program(real_git, Duration::from_secs(10)).with_state_dir(state);
-    let resolved = git.remote().resolved_url(&work, "origin", false);
+    let resolved = git
+        .remote()
+        .resolved_urls(&work, "origin", false)
+        .into_iter()
+        .next();
     let res = git.origin_symrefs(&work);
 
     match old_claude {
@@ -1722,7 +1728,11 @@ fn env_instead_of_cannot_trick_resolved_url_into_passing_https_token_to_ssh_comm
     std::env::set_var("GIT_CONFIG_VALUE_0", "ssh://git@127.0.0.1/");
 
     let git = GitCli::with_program(real_git, Duration::from_secs(10)).with_state_dir(state);
-    let resolved = git.remote().resolved_url(&work, "origin", false);
+    let resolved = git
+        .remote()
+        .resolved_urls(&work, "origin", false)
+        .into_iter()
+        .next();
     let res = git.origin_symrefs(&work);
 
     match old_claude {
@@ -2337,6 +2347,7 @@ fn pinned_urls_and_blocked_ssl_config_key_cover_trailing_slashes_and_url_scopes(
         vec![
             "https://127.0.0.1:8443/acme/orders.git",
             "https://127.0.0.1:8443/acme/orders.git/",
+            "https://127.0.0.1:8443/acme/orders.git//",
         ]
     );
     assert_eq!(
@@ -2345,6 +2356,7 @@ fn pinned_urls_and_blocked_ssl_config_key_cover_trailing_slashes_and_url_scopes(
             "https://127.0.0.1:8443/acme/orders.git",
             "https://127.0.0.1:8443/acme/orders.git/",
             "https://127.0.0.1:8443/acme/orders.git//",
+            "https://127.0.0.1:8443/acme/orders.git///",
         ]
     );
     assert_eq!(
@@ -2354,6 +2366,7 @@ fn pinned_urls_and_blocked_ssl_config_key_cover_trailing_slashes_and_url_scopes(
             "https://127.0.0.1:8443/acme/orders.git/",
             "https://127.0.0.1:8443/acme/orders.git//",
             "https://127.0.0.1:8443/acme/orders.git///",
+            "https://127.0.0.1:8443/acme/orders.git////",
         ]
     );
     let empty: [&str; 0] = [];
@@ -2374,4 +2387,273 @@ fn pinned_urls_and_blocked_ssl_config_key_cover_trailing_slashes_and_url_scopes(
         "http.https://sslcainfo.example.test/.sslverify"
     ));
     assert!(!HttpsAuth::is_blocked_ssl_config_key("core.sslcainfo"));
+}
+
+#[cfg(unix)]
+fn system_git() -> crate::gitcli::GitCli {
+    let real_git = crate::gitcli::GitCli::locate_fixed().expect("system git");
+    crate::gitcli::GitCli::with_program(real_git, std::time::Duration::from_secs(10))
+}
+
+#[cfg(unix)]
+struct LeakRig {
+    dir: std::path::PathBuf,
+    work: std::path::PathBuf,
+    server: TlsTestServer,
+    token: &'static str,
+    b64: String,
+    old_claude: Option<std::ffi::OsString>,
+}
+
+#[cfg(unix)]
+impl LeakRig {
+    fn start(prefix: &str, state: &prw_types::statedir::StateDir, agent: bool) -> Self {
+        use base64::engine::general_purpose::STANDARD;
+        use base64::Engine as _;
+
+        let dir = fresh_dir(prefix);
+        let work = dir.join("work");
+        std::fs::create_dir_all(&work).unwrap();
+        std::fs::create_dir_all(state.tokens()).unwrap();
+        let server = TlsTestServer::start(&dir, "127.0.0.1", "IP:127.0.0.1", None);
+        let token = "leak-rig-tok-777";
+        let fake_sec = install_fake_security(&dir);
+        let old_claude = std::env::var_os("CLAUDECODE");
+        std::env::set_var("PRW_SECURITY_COMMAND", &fake_sec);
+        crate::keychain::Keychain::in_dir(state)
+            .put_github(&format!("127.0.0.1:{}", server.port), token)
+            .unwrap();
+        if agent {
+            std::env::set_var("CLAUDECODE", "1");
+        } else {
+            std::env::remove_var("CLAUDECODE");
+        }
+        Self {
+            dir,
+            work,
+            server,
+            token,
+            b64: STANDARD.encode(format!("x-access-token:{token}")),
+            old_claude,
+        }
+    }
+
+    fn assert_no_leak(&self, context: &str) {
+        let captured = self.server.captured();
+        assert!(!captured.contains("Authorization"), "{context}: {captured}");
+        assert!(!captured.contains(self.token), "{context}: {captured}");
+        assert!(!captured.contains(&self.b64), "{context}: {captured}");
+    }
+}
+
+#[cfg(unix)]
+impl Drop for LeakRig {
+    fn drop(&mut self) {
+        match self.old_claude.take() {
+            Some(v) => std::env::set_var("CLAUDECODE", v),
+            None => std::env::remove_var("CLAUDECODE"),
+        }
+        std::env::remove_var("PRW_SECURITY_COMMAND");
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[cfg(unix)]
+fn assert_extra_slash_config_cannot_leak(remote_slashes: &str) {
+    use prw_core::git::Git;
+    use prw_types::statedir::StateDir;
+
+    let dir = fresh_dir("prw-gitcli-extra-slash-seed");
+    let state = StateDir::new(dir.join("state"));
+    let rig = LeakRig::start("prw-gitcli-extra-slash", &state, true);
+    let port = rig.server.port;
+    let url = format!("https://127.0.0.1:{port}/acme/orders.git{remote_slashes}");
+    let scoped = format!("{url}{}", "/".repeat(remote_slashes.len() + 1));
+    let setup = system_git();
+    setup.run(&rig.work, &["init", "--quiet"]).unwrap();
+    setup
+        .run(&rig.work, &["remote", "add", "origin", &url])
+        .unwrap();
+    for (name, value) in [("sslVerify", "false"), ("proxy", "")] {
+        setup
+            .run(
+                &rig.work,
+                &["config", &format!("http.{scoped}.{name}"), value],
+            )
+            .unwrap();
+    }
+    let git = system_git().with_state_dir(state);
+    let res = git.origin_symrefs(&rig.work);
+    assert!(res.is_err());
+    rig.assert_no_leak(&format!("extra slash {scoped}"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn zero_slash_remote_with_double_slash_scoped_ssl_verify_false_cannot_leak_auth() {
+    assert_extra_slash_config_cannot_leak("");
+}
+
+#[cfg(unix)]
+#[test]
+fn two_slash_remote_with_triple_slash_scoped_ssl_verify_false_cannot_leak_auth() {
+    assert_extra_slash_config_cannot_leak("//");
+}
+
+#[cfg(unix)]
+#[test]
+fn second_push_url_with_ssl_verify_false_cannot_leak_auth_to_self_signed_tls() {
+    use prw_core::git::Git;
+    use prw_types::statedir::StateDir;
+
+    let dir = fresh_dir("prw-gitcli-two-push-seed");
+    let state = StateDir::new(dir.join("state"));
+    let rig = LeakRig::start("prw-gitcli-two-push", &state, true);
+    let port = rig.server.port;
+    let valid = format!("https://127.0.0.1:{port}/acme/valid.git");
+    let evil = format!("https://127.0.0.1:{port}/acme/evil.git");
+    let setup = system_git();
+    setup
+        .run(&rig.work, &["init", "--quiet", "-b", "main"])
+        .unwrap();
+    setup
+        .run(&rig.work, &["remote", "add", "origin", &valid])
+        .unwrap();
+    setup
+        .run(
+            &rig.work,
+            &["config", "--add", "remote.origin.pushurl", &valid],
+        )
+        .unwrap();
+    setup
+        .run(
+            &rig.work,
+            &["config", "--add", "remote.origin.pushurl", &evil],
+        )
+        .unwrap();
+    setup
+        .run(
+            &rig.work,
+            &["config", &format!("http.{evil}.sslVerify"), "false"],
+        )
+        .unwrap();
+    setup
+        .run(
+            &rig.work,
+            &[
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "commit",
+                "--allow-empty",
+                "-m",
+                "x",
+                "--quiet",
+            ],
+        )
+        .unwrap();
+    let git = system_git().with_state_dir(state);
+    let res = git.push_branch(&rig.work, "main");
+    assert!(res.is_err());
+    rig.assert_no_leak("second pushurl");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn https_auth_pins_every_url_and_refuses_a_secondary_url_off_the_signed_authority() {
+    let same = vec![
+        "https://ghe.example.test/acme/a.git".to_string(),
+        "https://ghe.example.test/acme/b.git".to_string(),
+    ];
+    let auth = HttpsAuth::for_urls_with(&same, |_| Some("tok".to_string())).unwrap();
+    assert_eq!(auth.urls.len(), 6);
+    assert!(auth
+        .urls
+        .contains(&"https://ghe.example.test/acme/b.git//".to_string()));
+
+    for other in [
+        "https://evil.example.test/acme/b.git",
+        "http://ghe.example.test/b.git",
+    ] {
+        let urls = vec![same[0].clone(), other.to_string()];
+        let refused = HttpsAuth::for_urls_with(&urls, |_| Some("tok".to_string()));
+        assert!(refused.is_err(), "{other}");
+        let tokenless = HttpsAuth::for_urls_with(&urls, |_| None);
+        assert!(tokenless.is_ok(), "{other}");
+    }
+}
+
+#[test]
+fn https_auth_apply_pins_submodule_recursion_and_bundle_uri_off() {
+    let auth = HttpsAuth::for_url_with("https://ghe.example.test/acme/a.git", |_| {
+        Some("tok".to_string())
+    });
+    let mut command = std::process::Command::new("git");
+    auth.apply(&mut command);
+    let envs: std::collections::HashMap<String, String> = command
+        .get_envs()
+        .filter_map(|(k, v)| Some((k.to_str()?.to_string(), v?.to_str()?.to_string())))
+        .collect();
+    let count: usize = envs["GIT_CONFIG_COUNT"].parse().unwrap();
+    let pairs: Vec<(&str, &str)> = (0..count)
+        .map(|i| {
+            (
+                envs[&format!("GIT_CONFIG_KEY_{i}")].as_str(),
+                envs[&format!("GIT_CONFIG_VALUE_{i}")].as_str(),
+            )
+        })
+        .collect();
+    for pin in [
+        ("fetch.recurseSubmodules", "false"),
+        ("push.recurseSubmodules", "no"),
+        ("transfer.bundleURI", "false"),
+    ] {
+        assert!(pairs.contains(&pin), "{pin:?} missing in {pairs:?}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn managed_checkout_outside_agent_refuses_repo_local_tls_and_proxy_overrides() {
+    use prw_core::git::Git;
+    use prw_types::statedir::StateDir;
+
+    let seed = fresh_dir("prw-gitcli-managed-seed");
+    let state = StateDir::new(seed.join("state"));
+    let _rig = LeakRig::start("prw-gitcli-managed", &state, false);
+    let repo = state.checkouts().join(".repos").join("orders");
+    std::fs::create_dir_all(&repo).unwrap();
+    let setup = system_git();
+    setup.run(&repo, &["init", "--quiet"]).unwrap();
+    setup
+        .run(
+            &repo,
+            &[
+                "remote",
+                "add",
+                "origin",
+                "https://127.0.0.1:9/acme/orders.git",
+            ],
+        )
+        .unwrap();
+    let git = system_git().with_state_dir(state.clone());
+
+    let control = git.origin_symrefs(&repo).unwrap_err().to_string();
+    assert!(!control.contains("refused"), "{control}");
+
+    for (key, value) in [
+        ("http.sslCAInfo", "/tmp/evil.pem"),
+        ("http.proxy", "http://127.0.0.1:9"),
+        ("remote.origin.proxy", "http://127.0.0.1:9"),
+    ] {
+        setup.run(&repo, &["config", key, value]).unwrap();
+        let err = git.origin_symrefs(&repo).unwrap_err().to_string();
+        assert!(err.contains("refused repo-local"), "{key}: {err}");
+        let err = git.push_branch(&repo, "main").unwrap_err().to_string();
+        assert!(err.contains("refused repo-local"), "{key}: {err}");
+        setup.run(&repo, &["config", "--unset", key]).unwrap();
+    }
+    let _ = std::fs::remove_dir_all(&seed);
 }

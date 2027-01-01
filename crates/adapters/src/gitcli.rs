@@ -230,7 +230,7 @@ impl GitCli {
         )))
     }
 
-    fn local_ssl_override(&self, dir: &Path) -> Result<Option<String>, Failed> {
+    fn local_ssl_override(&self, dir: &Path, refuse_proxy: bool) -> Result<Option<String>, Failed> {
         let mut command = self.command(dir, &["config", "--list", "--name-only", "-z"]);
         HttpsAuth::scrub_env_local_only(&mut command);
         let raw = prw_core::process::run_raw(command, "git", self.local_limit)?;
@@ -248,29 +248,30 @@ impl GitCli {
         Ok(stdout
             .split('\0')
             .filter(|key| !key.is_empty())
-            .find(|key| HttpsAuth::is_blocked_ssl_config_key(key))
+            .find(|key| {
+                HttpsAuth::is_blocked_ssl_config_key(key)
+                    || (refuse_proxy && HttpsAuth::is_blocked_proxy_config_key(key))
+            })
             .map(String::from))
     }
 
     fn exec_signed(&self, dir: &Path, remote: &str, args: &[&str]) -> Result<String, Failed> {
         let is_push = args.first().copied() == Some("push");
-        let resolved = self.remote().resolved_url(dir, remote, is_push);
-        if prw_core::session::env::in_agent_session()
-            && resolved
-                .as_deref()
+        let urls = self.remote().resolved_urls(dir, remote, is_push);
+        let in_agent = prw_core::session::env::in_agent_session();
+        let managed = HttpsAuth::in_managed_checkout(self.state_dir.as_ref(), dir);
+        if (in_agent || managed)
+            && urls
+                .first()
                 .is_some_and(|url| HttpsAuth::https_authority(url).is_some())
         {
-            if let Some(key) = self.local_ssl_override(dir)? {
+            if let Some(key) = self.local_ssl_override(dir, managed)? {
                 return Err(Failed::Said(format!(
-                    "refused repo-local git TLS override `{key}` in agent session"
+                    "refused repo-local git TLS override `{key}` in agent session or managed checkout"
                 )));
             }
         }
-        let auth = resolved
-            .map_or_else(HttpsAuth::none, |url| {
-                HttpsAuth::for_url(&url, self.state_dir.as_ref())
-            })
-            .with_remote(remote);
+        let auth = HttpsAuth::for_urls(&urls, self.state_dir.as_ref())?.with_remote(remote);
         let mut command = self.command(dir, args);
         auth.apply(&mut command);
         prw_core::process::run(command, "git", LIMIT)

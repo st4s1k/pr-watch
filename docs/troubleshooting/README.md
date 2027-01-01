@@ -33,7 +33,7 @@ Desktop notifications are macOS-only. Check the bell in the header because a sla
 - Press **Check for updates** in Settings › **General** to run the fetch now and show any error.
 - The app reads releases over GitHub's API: on an Enterprise host it must be signed in there (save a token in Settings › Accounts).
 - The watcher fetches without a login shell, so an SSH remote needs a key that works without a passphrase prompt
-  (`ssh -o BatchMode=yes -T git@<host>`). An HTTPS remote uses PR Watch's bundled git credential helper.
+  (`ssh -o BatchMode=yes -T git@<host>`). HTTPS remotes pass a host-scoped auth header through git environment variables.
 
 **The update was refused.**
 The dialog says why: local changes (`git status`) or local commits the new release does not have. Fix that, then

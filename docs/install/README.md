@@ -19,7 +19,7 @@ A small native desktop app for macOS, Linux, and Windows.
 1. Download the `.dmg` you want and verify it: `shasum -a 256 -c PR-Watch-*.dmg.sha256`.
 2. Open it, drag the app onto **Applications**, and open it from Applications.
 3. The first launch is blocked once, because the app is not signed: see [The app is not signed](#the-app-is-not-signed).
-4. Existing Plus users keep `~/.pr-watch/config.json` and `pr-watch.db` untouched; the updater switches you to `PR Watch Plus.app` without losing data.
+4. Existing users keep `~/.pr-watch/config.json` and `pr-watch.db` untouched. Base PR Watch shows an **Install PR Watch Plus** banner to install `PR Watch Plus.app` beside it without losing data.
 5. While something is missing, the app opens on **Welcome**. **Help › Welcome** opens it again.
 
 **Linux**
@@ -136,8 +136,8 @@ runs at a time, with no local server or port.
 | Antigravity (`agy`) *(optional)* | automatic reviews and sessions | install `agy` and sign in |
 
 - The token needs the `repo`, `read:org` and `workflow` scopes. Settings › Accounts names a missing one when you save.
-- For its own clones, fetches, and pushes, git signs in through PR Watch's bundled credential helper with that token. Your `~/.gitconfig` stays unchanged.
-- **Welcome** and **Errors › Health** check `config.json`, git, sign-in, configured AI providers, Docker, and skills in one go. Each missing item shows how to fix it.
+- For its own clones, fetches, and pushes, PR Watch passes a host-scoped HTTPS auth header through git environment variables. Your `~/.gitconfig` stays unchanged.
+- **Welcome** checks git, GitHub sign-in, your AI provider, watched repos, and Jira (in PR Watch Plus). **Errors › Health** checks `config.json`, GitHub sign-in and repos, the state folder, **Background reviews**, and **Updates**. Each missing or failing item shows how to fix it.
 
 ### Jira credentials
 

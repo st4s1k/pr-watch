@@ -65,8 +65,8 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   [More](../../configuration/ai-provider/README.md#model-per-kind)
 - **Change a setting**: open ⚙ **Settings**. It checks each field as you type. [More](../../configuration/README.md)
 - **Use the keyboard**: **Cmd+R** checks now, **Cmd+Shift+P** searches everything, and **Cmd+Shift+F** searches PRs and
-  tickets. **Cmd+F** finds in the current pane, **Ctrl+Tab** moves to the next tab, and **Cmd+1** to **Cmd+9** pick
-  tabs. [All the keys](../../configuration/shortcuts/README.md)
+  tickets. **Cmd+F** finds in the current pane. **Ctrl+Tab** switches views and panels, and **Cmd+1** to **Cmd+9** open
+  them directly. [All the keys](../../configuration/shortcuts/README.md)
 
 ## Logs and errors
 

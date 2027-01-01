@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Skip all process kill callers in cargo mutants
+
+- **Fixed** Nothing changes for you, only mutation testing. `.cargo/mutants.toml` now skips all seven files
+  that call `ProcessGroup`, `end_hosts_for_state`, `end_hosts_of`, or `kill_tree`. This stops `cargo mutants`
+  from mutating cleanup filters into killing live host processes.
+- **Fixed** The `codeguard` test now checks both OS signaling syscalls and process-kill helpers so every new
+  caller needs an exclusion.
+
 ### Indent Settings and Errors fold content after the chevron
 
 - **Fixed** Open folds in **Settings** now start their content after the chevron with a thin line down the chevron

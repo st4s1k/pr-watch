@@ -1,6 +1,13 @@
 exclude_globs = [
+    "crates/adapters/src/programs.rs",
+    "crates/adapters/src/session/launch.rs",
+    "crates/adapters/src/session/localpty.rs",
+    "crates/adapters/src/session/program.rs",
+    "crates/core/src/process.rs",
     "crates/core/src/processgroup.rs",
+    "crates/testkit/src/sandbox.rs",
     "crates/testprograms/src/bin/stack-on-term.rs",
     "crates/testprograms/src/processgroup.rs",
+    "crates/testprograms/src/sweep.rs",
     "crates/types/src/computer.rs",
 ]

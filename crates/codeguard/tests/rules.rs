@@ -571,13 +571,20 @@ fn hover_ui_guard_catches_scratch_file() {
     assert_eq!(found, vec![("crates/window/src/sample.rs".to_string(), 1)]);
 }
 
-const PROCESS_KILL_SYMBOLS: [&str; 6] = [
+const PROCESS_KILL_SYMBOLS: [&str; 13] = [
     "kill_process_group",
     "kill_process",
     "test_kill_process",
     "killpg",
     "libc::kill",
     "taskkill",
+    "ProcessGroup::force",
+    "ProcessGroup::term",
+    "ProcessGroup::stop",
+    "ProcessGroup(",
+    "end_hosts_for_state",
+    "end_hosts_of",
+    "kill_tree",
 ];
 
 fn non_test_crate_sources(dir: &Path, found: &mut Vec<PathBuf>) {
@@ -595,10 +602,52 @@ fn non_test_crate_sources(dir: &Path, found: &mut Vec<PathBuf>) {
 }
 
 fn contains_symbol(line: &str, symbol: &str) -> bool {
+    let ends_with_word = symbol.chars().next_back().is_some_and(is_word);
     for (at, _) in line.match_indices(symbol) {
         let before = line[..at].chars().next_back();
         let after = line[at + symbol.len()..].chars().next();
-        if !before.is_some_and(is_word) && !after.is_some_and(is_word) {
+        let before_ok = !before.is_some_and(is_word);
+        let after_ok = !ends_with_word || !after.is_some_and(is_word);
+        if before_ok && after_ok {
+            return true;
+        }
+    }
+    false
+}
+
+fn is_use_line(trimmed: &str) -> bool {
+    trimmed.starts_with("use ")
+        || trimmed.starts_with("pub use ")
+        || trimmed
+            .strip_prefix("pub(")
+            .and_then(|rest| rest.split_once(')'))
+            .is_some_and(|(_, after)| after.trim_start().starts_with("use "))
+}
+
+fn file_calls_process_kill(text: &str) -> bool {
+    let mut in_use = false;
+    let mut mentions_process_group = false;
+    let mut calls_dot_kill = false;
+    for raw in text.lines() {
+        let line = raw.split("//").next().unwrap_or("");
+        let trimmed = line.trim_start();
+        if in_use || is_use_line(trimmed) {
+            in_use = !trimmed.contains(';');
+            continue;
+        }
+        if PROCESS_KILL_SYMBOLS
+            .iter()
+            .any(|sym| contains_symbol(line, sym))
+        {
+            return true;
+        }
+        if contains_symbol(line, "ProcessGroup") {
+            mentions_process_group = true;
+        }
+        if line.contains(".kill()") {
+            calls_dot_kill = true;
+        }
+        if mentions_process_group && calls_dot_kill {
             return true;
         }
     }
@@ -668,13 +717,7 @@ fn unexcluded_process_kill_files(root: &Path) -> Vec<String> {
             continue;
         }
         let text = fs::read_to_string(&file).unwrap();
-        let calls_kill = text.lines().any(|raw| {
-            let line = raw.split("//").next().unwrap_or("");
-            PROCESS_KILL_SYMBOLS
-                .iter()
-                .any(|sym| contains_symbol(line, sym))
-        });
-        if calls_kill {
+        if file_calls_process_kill(&text) {
             hits.push(rel);
         }
     }
@@ -688,7 +731,7 @@ fn process_kill_files_are_excluded_from_cargo_mutants() {
     let hits = unexcluded_process_kill_files(&root);
     assert!(
         hits.is_empty(),
-        "list every non-test file calling OS process-signaling syscalls in .cargo/mutants.toml exclude_globs:\n{}",
+        "list every non-test file calling OS process-signaling syscalls or process-kill helpers in .cargo/mutants.toml exclude_globs:\n{}",
         hits.join("\n")
     );
 }
@@ -714,13 +757,63 @@ fn process_kill_guard_catches_scratch_file() {
     .unwrap();
     fs::write(
         src.join("comment_only.rs"),
-        "// kill_process_group(pid, sig);\nlet _ = 1;\n",
+        "// kill_process_group(pid, sig);\n// ProcessGroup::force(pid);\nlet _ = 1;\n",
+    )
+    .unwrap();
+    fs::write(
+        src.join("lib.rs"),
+        "use testprograms::{end_hosts_for_state, end_hosts_of, ProcessGroup};\npub use testprograms::{ProcessGroup as Pg, end_hosts_for_state as end};\n",
     )
     .unwrap();
     fs::write(src.join("unexcluded.rs"), "let _ = libc::kill(pid, 9);\n").unwrap();
+    fs::write(
+        src.join("pg_force.rs"),
+        "fn f(pid: u32) { ProcessGroup::force(pid); }\n",
+    )
+    .unwrap();
+    fs::write(
+        src.join("pg_term.rs"),
+        "fn f(pid: u32) { ProcessGroup::term(pid); }\n",
+    )
+    .unwrap();
+    fs::write(
+        src.join("pg_stop.rs"),
+        "fn f(pid: u32) { ProcessGroup::stop(pid, None, || {}); }\n",
+    )
+    .unwrap();
+    fs::write(
+        src.join("pg_ctor.rs"),
+        "fn f(pid: u32) { ProcessGroup(pid).kill(); }\n",
+    )
+    .unwrap();
+    fs::write(
+        src.join("pg_binding.rs"),
+        "fn f(pg: ProcessGroup) { pg.kill(); }\n",
+    )
+    .unwrap();
+    fs::write(
+        src.join("end_state.rs"),
+        "fn f() { end_hosts_for_state(p, r); }\n",
+    )
+    .unwrap();
+    fs::write(src.join("end_of.rs"), "fn f() { end_hosts_of(d, r); }\n").unwrap();
+    fs::write(src.join("kill_tree.rs"), "fn f() { kill_tree(pid, r); }\n").unwrap();
     fs::write(src.join("tests.rs"), "let _ = kill_process(pid, sig);\n").unwrap();
     fs::write(tests_dir.join("it.rs"), "Command::new(\"taskkill\");\n").unwrap();
     let found = unexcluded_process_kill_files(&dir);
     let _ = fs::remove_dir_all(&dir);
-    assert_eq!(found, vec!["crates/demo/src/unexcluded.rs"]);
+    assert_eq!(
+        found,
+        vec![
+            "crates/demo/src/end_of.rs",
+            "crates/demo/src/end_state.rs",
+            "crates/demo/src/kill_tree.rs",
+            "crates/demo/src/pg_binding.rs",
+            "crates/demo/src/pg_ctor.rs",
+            "crates/demo/src/pg_force.rs",
+            "crates/demo/src/pg_stop.rs",
+            "crates/demo/src/pg_term.rs",
+            "crates/demo/src/unexcluded.rs",
+        ]
+    );
 }

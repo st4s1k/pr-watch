@@ -1,7 +1,7 @@
 use crate::prw::Prw;
 use crate::reading::Reading;
 use crate::settings::{Settings, SettingsAsk};
-use eframe::egui::{self, RichText, Ui};
+use eframe::egui::{RichText, Ui};
 use prw_answers::settings::{AutoPickResult, ModelsSnapshot};
 use prw_ui::controls;
 use prw_ui::spin::Spin;
@@ -78,34 +78,87 @@ impl AutoPickState {
         reread
     }
 
-    pub fn header_button(&self, ui: &mut Ui, signed_in: bool, asks: &mut Vec<SettingsAsk>) {
+    pub fn fold(&self, signed_in: bool) -> AutoPickFold {
+        AutoPickFold {
+            signed_in,
+            picking: self.picking(),
+            undoing: self.undoing(),
+            done: self.done.clone(),
+            failed: self.failed.clone(),
+        }
+    }
+}
+
+pub struct AutoPickFold {
+    signed_in: bool,
+    picking: bool,
+    undoing: bool,
+    done: Option<AutoPickResult>,
+    failed: Option<String>,
+}
+
+impl AutoPickFold {
+    pub fn show(
+        &self,
+        ui: &mut Ui,
+        title: &str,
+        open: &mut bool,
+        asks: &mut Vec<SettingsAsk>,
+        body: impl FnOnce(&mut Ui, &mut Vec<SettingsAsk>),
+    ) {
+        let mut pick_clicked = false;
+        widgets::setting_fold_with(
+            ui,
+            title,
+            open,
+            |ui| {
+                pick_clicked = self.header_button(ui);
+            },
+            |ui| {
+                if self.status_ui(ui, asks) {
+                    ui.add_space(theme::SECTION_BREAK);
+                }
+                body(ui, asks);
+            },
+        );
+        if pick_clicked {
+            asks.push(SettingsAsk::AutoPickModels);
+        }
+        if !*open {
+            self.status_ui(ui, asks);
+        }
+    }
+
+    fn header_button(&self, ui: &mut Ui) -> bool {
         let t = theme::tokens(ui.ctx());
-        if self.picking() {
+        if self.picking {
             prw_ui::widgets::pending(ui, true, |ui| {
                 ui.add_enabled_ui(false, |ui| controls::box_button(ui, "Picking\u{2026}"))
                     .inner
             });
             Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
+            false
         } else {
             let button = ui
-                .add_enabled_ui(signed_in && !self.undoing(), |ui| {
+                .add_enabled_ui(self.signed_in && !self.undoing, |ui| {
                     controls::box_button(ui, "Auto-pick")
                 })
                 .inner;
-            if button.clicked() {
-                asks.push(SettingsAsk::AutoPickModels);
-            }
-            if !signed_in {
+            let clicked = button.clicked();
+            if !self.signed_in {
                 widgets::disabled_tooltip(button, "Sign in to an AI provider first.");
             }
+            clicked
         }
     }
 
-    pub fn status_ui(&self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
+    fn status_ui(&self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) -> bool {
         let t = theme::tokens(ui.ctx());
-        if self.undoing() {
+        let mut shown = false;
+        if self.undoing {
             ui.add_space(theme::ROW_GAP);
             Settings::busy(ui, "Undoing\u{2026}");
+            shown = true;
         } else if let Some(done) = &self.done {
             ui.add_space(theme::ROW_GAP);
             ui.horizontal_wrapped(|ui| {
@@ -114,29 +167,13 @@ impl AutoPickState {
                     asks.push(SettingsAsk::UndoAutoPick(done.snapshot.clone()));
                 }
             });
+            shown = true;
         }
         if let Some(why) = &self.failed {
             ui.add_space(theme::ROW_GAP);
             ui.label(RichText::new(why).color(t.red));
+            shown = true;
         }
-    }
-
-    pub fn header_row(
-        &self,
-        ui: &mut Ui,
-        signed_in: bool,
-        title: &str,
-        open: &mut bool,
-        asks: &mut Vec<SettingsAsk>,
-    ) {
-        ui.horizontal(|ui| {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                self.header_button(ui, signed_in, asks);
-                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                    prw_ui::widgets::setting_fold(ui, title, open);
-                });
-            });
-        });
-        self.status_ui(ui, asks);
+        shown
     }
 }

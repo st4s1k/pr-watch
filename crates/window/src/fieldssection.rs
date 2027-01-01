@@ -213,16 +213,17 @@ impl FieldsSection<'_> {
             });
             self.settings
                 .auto_pick
-                .header_row(ui, signed_in, title, &mut open, asks);
+                .fold(signed_in)
+                .show(ui, title, &mut open, asks, |ui, asks| {
+                    self.list(ui, items, asks);
+                });
         } else {
-            widgets::setting_fold(ui, title, &mut open);
+            widgets::setting_fold(ui, title, &mut open, |ui| {
+                self.list(ui, items, asks);
+            });
         }
         if open != was && !finding {
             self.folds.keep(fold, open);
-        }
-        if open {
-            ui.add_space(theme::SECTION_BREAK);
-            self.list(ui, items, asks);
         }
     }
 

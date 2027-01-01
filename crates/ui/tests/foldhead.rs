@@ -2,7 +2,9 @@ use egui::epaint::Shape;
 use egui::{vec2, Context, Rect};
 use egui_kittest::kittest::Queryable;
 use prw_ui::theme::{self, SPRING_NIGHT};
-use prw_ui::widgets::{fold_header, group_fold, story_header, FoldNote};
+use prw_ui::widgets::{
+    fold_header, group_fold, setting_fold, setting_fold_with, story_header, FoldNote,
+};
 use std::sync::{Arc, Mutex};
 
 const TITLE: &str = "Cancel an order when the item is sold out before packing";
@@ -308,4 +310,114 @@ fn a_heads_cut_note_is_whole_in_its_tooltip() {
         };
         fold_header(ui, "Cancel an order", "2 PRs", note, None, &mut true);
     });
+}
+
+fn has_chevron_line(harness: &egui_kittest::Harness<'_>, fold_left: f32, body_rect: Rect) -> bool {
+    let want_x = fold_left + theme::PAD + theme::CARET / 2.0;
+    harness.output().shapes.iter().any(|clipped| {
+        let Shape::LineSegment {
+            points: [a, b],
+            stroke,
+        } = &clipped.shape
+        else {
+            return false;
+        };
+        let top = a.y.min(b.y);
+        let bottom = a.y.max(b.y);
+        stroke.color == SPRING_NIGHT.hair
+            && (a.x - b.x).abs() <= 0.5
+            && (a.x - want_x).abs() <= 1.0
+            && top <= body_rect.top() + 2.0
+            && bottom >= body_rect.bottom() - 2.0
+    })
+}
+
+fn text_rect(harness: &egui_kittest::Harness<'_>, words: &str) -> Rect {
+    harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            Shape::Text(text) if text.galley.text() == words => Some(text.visual_bounding_rect()),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{words:?} is not painted"))
+}
+
+#[test]
+fn setting_fold_indents_body_after_chevron_with_line_and_hides_when_closed() {
+    let mut open_harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(400.0, 120.0))
+        .build_ui(|ui| {
+            let mut open = true;
+            setting_fold(ui, "Advanced", &mut open, |ui| {
+                ui.label("Outside the hours");
+            });
+        });
+    open_harness.run_steps(3);
+    let fold_rect = open_harness
+        .get_by_role_and_label(egui::Role::Button, "Advanced")
+        .rect();
+    let title = text_rect(&open_harness, "Advanced");
+    let body = text_rect(&open_harness, "Outside the hours");
+    assert!(
+        (title.left() - body.left()).abs() <= 1.0,
+        "{title:?} {body:?}"
+    );
+    assert!(
+        has_chevron_line(&open_harness, fold_rect.left(), body),
+        "setting_fold missing vertical hairline under chevron"
+    );
+
+    let mut closed_harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(400.0, 120.0))
+        .build_ui(|ui| {
+            let mut open = false;
+            setting_fold(ui, "Advanced", &mut open, |ui| {
+                ui.label("Outside the hours");
+            });
+        });
+    closed_harness.run_steps(3);
+    assert!(closed_harness.query_by_label("Outside the hours").is_none());
+}
+
+#[test]
+fn setting_fold_with_places_side_control_beside_header_and_indents_body() {
+    let mut harness = prw_ui::kit_harness::builder(&SPRING_NIGHT, set_up)
+        .with_size(vec2(400.0, 120.0))
+        .build_ui(|ui| {
+            let mut open = true;
+            setting_fold_with(
+                ui,
+                "Model per kind",
+                &mut open,
+                |ui| {
+                    let _ = prw_ui::controls::box_button(ui, "Auto-pick");
+                },
+                |ui| {
+                    ui.label("Full review");
+                },
+            );
+        });
+    harness.run_steps(3);
+    let fold_rect = harness
+        .get_by_role_and_label(egui::Role::Button, "Model per kind")
+        .rect();
+    let side_rect = harness
+        .get_by_role_and_label(egui::Role::Button, "Auto-pick")
+        .rect();
+    assert!(
+        side_rect.left() >= fold_rect.right(),
+        "{side_rect:?} overlaps {fold_rect:?}"
+    );
+    let title = text_rect(&harness, "Model per kind");
+    let body = text_rect(&harness, "Full review");
+    assert!(
+        (title.left() - body.left()).abs() <= 1.0,
+        "{title:?} {body:?}"
+    );
+    assert!(
+        has_chevron_line(&harness, fold_rect.left(), body),
+        "setting_fold_with missing vertical hairline under chevron"
+    );
 }

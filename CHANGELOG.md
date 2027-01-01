@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Indent Settings and Errors fold content after the chevron
+
+- **Fixed** Open folds in **Settings** now start their content after the chevron with a thin line down the chevron
+  column. That covers **Advanced**, **Reference repos**, **Jira moves**, **Model per kind**, **How it works**, and
+  **What these may never do**.
+- **Fixed** Open folds in **Errors** now draw the same thin line under their chevron for **Health**, **Resolved**, and
+  **Details**.
+
 ### Stop false Antigravity plan limit hits on running lines and numbers
 
 - **Fixed** Antigravity sessions no longer stop as plan limit hits when their screen shows ticket keys, ports, or text with `429`.

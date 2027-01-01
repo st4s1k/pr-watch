@@ -1,5 +1,6 @@
 use super::{caret, cut_words, focus_if, tooltip, truncated};
 use crate::controls;
+use crate::summaryfold::SummaryFold;
 use crate::theme;
 use egui::{self, Color32, Pos2, Rect, Role, Sense, Stroke, Ui, WidgetInfo};
 
@@ -54,7 +55,7 @@ pub fn fold_header(
     header_row(ui, title, count, note, link, open, HeadKind::Pane).room
 }
 
-pub fn setting_fold(ui: &mut Ui, title: &str, open: &mut bool) -> Rect {
+pub fn setting_fold(ui: &mut Ui, title: &str, open: &mut bool, body: impl FnOnce(&mut Ui)) {
     header_row(
         ui,
         title,
@@ -63,8 +64,38 @@ pub fn setting_fold(ui: &mut Ui, title: &str, open: &mut bool) -> Rect {
         None,
         open,
         HeadKind::Setting,
-    )
-    .room
+    );
+    if *open {
+        SummaryFold::body(ui, body);
+    }
+}
+
+pub fn setting_fold_with(
+    ui: &mut Ui,
+    title: &str,
+    open: &mut bool,
+    beside: impl FnOnce(&mut Ui),
+    body: impl FnOnce(&mut Ui),
+) {
+    ui.horizontal(|ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            beside(ui);
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                header_row(
+                    ui,
+                    title,
+                    "",
+                    FoldNote::default(),
+                    None,
+                    open,
+                    HeadKind::Setting,
+                );
+            });
+        });
+    });
+    if *open {
+        SummaryFold::body(ui, body);
+    }
 }
 
 pub fn group_fold(ui: &mut Ui, title: &str, count: &str, note: &str, open: &mut bool) -> Rect {

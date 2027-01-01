@@ -11,8 +11,13 @@ use prw_core::tokens::TokenPlace;
 use prw_ui::theme;
 use prw_ui::themes::Scheme;
 use prw_window::appearance::{AppearanceSection, LookRow};
+use prw_window::claudesection::ClaudeSection;
+use prw_window::claudetool::{ClaudeAnswer, ClaudeState, How, Switch};
 use prw_window::errors::{ErrorRow, ErrorsAnswer, ErrorsState, Summary};
 use prw_window::errorspane::ErrorsPane;
+use prw_window::fields::{FieldKind, FieldPart, FieldSetting, Fields};
+use prw_window::fieldssection::FieldsSection;
+use prw_window::folds::Folds;
 use prw_window::framelayout::ChatTabSide;
 use prw_window::health::{Check, Health};
 use prw_window::jirasettings::JiraSection;
@@ -27,11 +32,37 @@ use prw_window::settings::SettingsState;
 use prw_window::sidebar::Sidebar;
 use prw_window::state::State;
 use prw_window::tokenrow::{GithubTokens, TokenRow};
+use prw_window::toolfeed::Feed;
 use prw_window::updateline::{Note, UpdateDialog, UpdateState};
 use prw_window::updatenews::UpdateNews;
 use prw_window::usage::{AgyMeter, UsageKind};
 use prw_window::whatsnew::{WhatsNew, WhatsNewDialog, WhatsNewState};
+use std::collections::BTreeMap;
 use std::sync::Arc;
+
+fn has_chevron_line<S>(
+    harness: &egui_kittest::Harness<'_, S>,
+    fold_left: f32,
+    body_rect: egui::Rect,
+) -> bool {
+    let want_x = fold_left + theme::PAD + theme::CARET / 2.0;
+    shapes(&harness.output().shapes).into_iter().any(|shape| {
+        let Shape::LineSegment {
+            points: [a, b],
+            stroke,
+        } = shape
+        else {
+            return false;
+        };
+        let top = a.y.min(b.y);
+        let bottom = a.y.max(b.y);
+        stroke.color == theme::SPRING_NIGHT.hair
+            && (a.x - b.x).abs() <= 0.5
+            && (a.x - want_x).abs() <= 1.0
+            && top <= body_rect.top() + 2.0
+            && bottom >= body_rect.bottom() - 2.0
+    })
+}
 
 #[test]
 fn appearance_swatch_uses_active_theme_raised_edge_stroke() {
@@ -348,6 +379,147 @@ fn errors_health_band_spans_full_width_and_fold_bodies_indent() {
         "Resolved body not indented: {} < {expected_left}",
         resolved_msg.rect.left()
     );
+    let details_band = frame_around(&harness, &find(&harness, "Details"));
+    let resolved_band = frame_around(&harness, &find(&harness, "Resolved (1)"));
+    assert!(
+        has_chevron_line(&harness, health_band.rect.left(), check_name.rect),
+        "Health fold missing vertical hairline under chevron"
+    );
+    assert!(
+        has_chevron_line(&harness, details_band.rect.left(), detail_text.rect),
+        "Details fold missing vertical hairline under chevron"
+    );
+    assert!(
+        has_chevron_line(&harness, resolved_band.rect.left(), resolved_msg.rect),
+        "Resolved fold missing vertical hairline under chevron"
+    );
+}
+
+#[test]
+fn settings_folds_indent_bodies_after_chevron_with_line() {
+    let fields = Fields {
+        sections: BTreeMap::from([(
+            "claude".to_string(),
+            vec![
+                FieldSetting {
+                    name: "Full review".into(),
+                    fold: "Model per kind".into(),
+                    parts: vec![FieldPart {
+                        key: "auto_review.models.full.model".into(),
+                        kind: FieldKind::Text,
+                        value: "opus".into(),
+                        live: true,
+                        ..FieldPart::default()
+                    }],
+                    ..FieldSetting::default()
+                },
+                FieldSetting {
+                    name: "Outside the hours".into(),
+                    advanced: true,
+                    parts: vec![FieldPart {
+                        key: "work_hours.outside".into(),
+                        kind: FieldKind::Switch,
+                        value: "false".into(),
+                        live: true,
+                        ..FieldPart::default()
+                    }],
+                    ..FieldSetting::default()
+                },
+            ],
+        )]),
+        ..Fields::default()
+    };
+    let mut settings = SettingsState::default();
+    settings.fields.answer = Some(Arc::new(fields));
+    let mut folds = Folds::default();
+    folds.keep(&Folds::named("claude", "Model per kind"), true);
+    folds.keep(&Folds::advanced("claude"), true);
+    let mut harness = prw_ui::kit_harness::builder(&theme::SPRING_NIGHT, common::setup)
+        .with_size(egui::vec2(640.0, 500.0))
+        .build_ui_state(
+            |ui, (settings, folds): &mut (SettingsState, Folds)| {
+                let mut asks = Vec::new();
+                FieldsSection {
+                    settings,
+                    folds,
+                    key: "claude",
+                }
+                .ui(ui, &mut asks);
+            },
+            (settings, folds),
+        );
+    harness.run_steps(3);
+
+    for (fold_title, body_label) in [
+        ("Model per kind", "Full review"),
+        ("Advanced", "Outside the hours"),
+    ] {
+        let title = find(&harness, fold_title);
+        let band = frame_around(&harness, &title);
+        let body = find(&harness, body_label);
+        let expected_left = band.rect.left() + theme::HEAD_TEXT;
+        assert!(
+            body.rect.left() >= expected_left - 1.0,
+            "{fold_title} body ({}) started under chevron instead of after it ({expected_left})",
+            body.rect.left()
+        );
+        assert!(
+            has_chevron_line(&harness, band.rect.left(), body.rect),
+            "{fold_title} fold missing vertical hairline under chevron"
+        );
+    }
+
+    let mut claude_state = ClaudeState::default();
+    claude_state.feed.answer = Some(Arc::new(ClaudeAnswer {
+        switches: vec![Switch {
+            which: "review".into(),
+            on: true,
+            status: "On".into(),
+            how: vec!["prw-pr-review".into()],
+        }],
+        ..ClaudeAnswer::default()
+    }));
+    let mut how_feed = Feed::default();
+    how_feed.answer = Some(Arc::new(How {
+        name: "prw-pr-review".into(),
+        about: "Reviews PRs carefully.".into(),
+        ..How::default()
+    }));
+    claude_state.how = Some(("prw-pr-review".into(), how_feed));
+    let mut claude_folds = Folds::default();
+    claude_folds.keep(&Folds::how("review"), true);
+    claude_folds.keep(&Folds::never(), true);
+    let mut claude_harness = prw_ui::kit_harness::builder(&theme::SPRING_NIGHT, common::setup)
+        .with_size(egui::vec2(640.0, 500.0))
+        .build_ui_state(
+            |ui, (state, folds): &mut (ClaudeState, Folds)| {
+                let mut asks = Vec::new();
+                let mut section = ClaudeSection { state, folds };
+                section.switch(ui, "review", "Reviews", &mut asks);
+                section.instructions(ui, &mut asks);
+            },
+            (claude_state, claude_folds),
+        );
+    claude_harness.run_steps(3);
+
+    for (fold_title, body_prefix) in [
+        ("How it works", "Reviews PRs carefully."),
+        ("What these may never do", "Never, whatever these say:"),
+    ] {
+        let title = find(&claude_harness, fold_title);
+        let band = frame_around(&claude_harness, &title);
+        let body = starting(&claude_harness, body_prefix);
+        let expected_left = band.rect.left() + theme::HEAD_TEXT;
+        assert!(
+            body.rect.left() >= expected_left - 1.0,
+            "{fold_title} body ({}) started under chevron instead of after it ({expected_left})",
+            body.rect.left()
+        );
+        assert!(
+            has_chevron_line(&claude_harness, band.rect.left(), body.rect),
+            "{fold_title} fold missing vertical hairline under chevron"
+        );
+    }
 }
 
 #[test]

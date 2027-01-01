@@ -15,6 +15,7 @@ use prw_ui::controls::{self, Barred};
 use prw_ui::parts;
 use prw_ui::spin::Spin;
 use prw_ui::splitrow::SplitRow;
+use prw_ui::summaryfold::SummaryFold;
 use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::weburl::WebUrl;
 use prw_ui::widgets::{self, FoldNote};
@@ -119,7 +120,7 @@ impl ErrorsPane<'_> {
             self.state.health_open = Some(open);
         }
         if open {
-            Self::fold_body(ui, |ui| {
+            SummaryFold::body(ui, |ui| {
                 widgets::busy_faded(ui, checking, |ui| {
                     for check in &answer.checks {
                         Self::check(ui, check, self.state.health.is_lit(&check.id, now), t, ask);
@@ -245,17 +246,6 @@ impl ErrorsPane<'_> {
         } else {
             false
         }
-    }
-
-    fn fold_body(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
-        Frame::new()
-            .inner_margin(Margin {
-                left: theme::HEAD_TEXT_MARGIN,
-                right: theme::NO_MARGIN,
-                top: theme::NO_MARGIN,
-                bottom: theme::NO_MARGIN,
-            })
-            .show(ui, add);
     }
 
     fn said(ui: &mut Ui, said: &Said) {
@@ -386,7 +376,7 @@ impl ErrorsPane<'_> {
                 &mut state.resolved_open,
             );
             if state.resolved_open {
-                Self::fold_body(ui, |ui| {
+                SummaryFold::body(ui, |ui| {
                     let list = LongList::new(("errors", "resolved"), "Resolved errors", "error");
                     Self::rows(ui, list, &resolved, &mut state.details, free, ask);
                 });
@@ -517,7 +507,7 @@ impl ErrorsPane<'_> {
             let mut open = was;
             widgets::fold_header(ui, "Details", "", FoldNote::default(), None, &mut open);
             if open {
-                Self::fold_body(ui, |ui| {
+                SummaryFold::body(ui, |ui| {
                     logrow::detail_box(ui, &row.text);
                 });
             }

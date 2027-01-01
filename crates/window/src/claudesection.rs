@@ -76,50 +76,50 @@ impl ClaudeSection<'_> {
         let fold = Folds::how(which);
         let was = self.folds.open(&fold, false);
         let mut open = was;
-        widgets::setting_fold(ui, "How it works", &mut open);
+        widgets::setting_fold(ui, "How it works", &mut open, |ui| {
+            let shown = self
+                .state
+                .how
+                .as_ref()
+                .map(|(name, _)| name.clone())
+                .filter(|name| skills.contains(name))
+                .or_else(|| skills.iter().find(|name| *name == FIRST_HOW).cloned())
+                .or_else(|| skills.first().cloned())
+                .unwrap_or_default();
+            if skills.len() > 1 {
+                if let Some(picked) =
+                    toolparts::pick(ui, &format!("Skill, {which}"), &shown, skills)
+                {
+                    asks.push(ToolAsk::ClaudeHow(picked));
+                }
+            }
+            if self
+                .state
+                .how
+                .as_ref()
+                .is_none_or(|(name, _)| *name != shown)
+            {
+                asks.push(ToolAsk::ClaudeHow(shown.clone()));
+                return;
+            }
+            let Some((_, feed)) = self.state.how.as_ref() else {
+                return;
+            };
+            match (&feed.answer, &feed.failed) {
+                (Some(how), _) => Self::panel(ui, how),
+                (None, Some(why)) => toolparts::red(ui, why),
+                (None, None) => toolparts::muted(ui, "Reading…"),
+            }
+            ui.horizontal(|ui| {
+                if widgets::link(ui, "Open SKILL.md", false).clicked() {
+                    asks.push(ToolAsk::ClaudeReveal(shown.clone()));
+                }
+            });
+            toolparts::said(ui, self.state.action_presses.said("reveal"));
+        });
         if open != was {
             self.folds.keep(&fold, open);
         }
-        if !open {
-            return;
-        }
-        let shown = self
-            .state
-            .how
-            .as_ref()
-            .map(|(name, _)| name.clone())
-            .filter(|name| skills.contains(name))
-            .or_else(|| skills.iter().find(|name| *name == FIRST_HOW).cloned())
-            .or_else(|| skills.first().cloned())
-            .unwrap_or_default();
-        if skills.len() > 1 {
-            if let Some(picked) = toolparts::pick(ui, &format!("Skill, {which}"), &shown, skills) {
-                asks.push(ToolAsk::ClaudeHow(picked));
-            }
-        }
-        if self
-            .state
-            .how
-            .as_ref()
-            .is_none_or(|(name, _)| *name != shown)
-        {
-            asks.push(ToolAsk::ClaudeHow(shown.clone()));
-            return;
-        }
-        let Some((_, feed)) = self.state.how.as_ref() else {
-            return;
-        };
-        match (&feed.answer, &feed.failed) {
-            (Some(how), _) => Self::panel(ui, how),
-            (None, Some(why)) => toolparts::red(ui, why),
-            (None, None) => toolparts::muted(ui, "Reading…"),
-        }
-        ui.horizontal(|ui| {
-            if widgets::link(ui, "Open SKILL.md", false).clicked() {
-                asks.push(ToolAsk::ClaudeReveal(shown.clone()));
-            }
-        });
-        toolparts::said(ui, self.state.action_presses.said("reveal"));
     }
 
     fn panel(ui: &mut Ui, how: &How) {
@@ -213,12 +213,11 @@ impl ClaudeSection<'_> {
         let fold = Folds::never();
         let was = self.folds.open(&fold, false);
         let mut open = was;
-        widgets::setting_fold(ui, "What these may never do", &mut open);
+        widgets::setting_fold(ui, "What these may never do", &mut open, |ui| {
+            toolparts::muted(ui, NEVER);
+        });
         if open != was {
             self.folds.keep(&fold, open);
-        }
-        if open {
-            toolparts::muted(ui, NEVER);
         }
         toolparts::said(
             ui,

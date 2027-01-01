@@ -17,8 +17,8 @@ pub use buttons::{
     muted_link, stop_link, switch, switch_on_chrome, ChromeLook, IconSlot, SWITCH_WIDTH,
 };
 pub use headers::{
-    fold_header, group_fold, head_ground, setting_fold, story_band, story_header, FoldNote,
-    HeadRects,
+    fold_header, group_fold, head_ground, setting_fold, setting_fold_with, story_band,
+    story_header, FoldNote, HeadRects,
 };
 pub use tooltip::{disabled_tooltip, record_header, tooltip};
 

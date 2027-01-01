@@ -168,12 +168,8 @@ fn download_verified_with_trust(
         }
         ChecksumTrust::Disabled => (download(request.sha)?, false),
     };
+    let wanted = parse_checksum_line(&sha_bytes, request.asset, checksum_sig, request.tag)?;
     let archive = download(request.asset)?;
-    let wanted = String::from_utf8_lossy(&sha_bytes)
-        .split_whitespace()
-        .next()
-        .unwrap_or("")
-        .to_lowercase();
     if AppSwap::sha256_hex(&archive) != wanted {
         return Err(Refusal::new(
             "check",
@@ -187,6 +183,70 @@ fn download_verified_with_trust(
         archive,
         checksum_sig,
     })
+}
+
+fn parse_checksum_line(
+    sha_bytes: &[u8],
+    expected_asset: &str,
+    require_asset: bool,
+    tag: &str,
+) -> Result<String, Refusal> {
+    let text = std::str::from_utf8(sha_bytes).map_err(|_| {
+        Refusal::new(
+            "check",
+            format!("the checksum of {tag} is not valid UTF-8; nothing was changed"),
+        )
+    })?;
+    let mut lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
+    let Some(line) = lines.next() else {
+        return Err(Refusal::new(
+            "check",
+            format!("the checksum of {tag} is empty; nothing was changed"),
+        ));
+    };
+    if lines.next().is_some() {
+        return Err(Refusal::new(
+            "check",
+            format!("the checksum of {tag} must hold one line; nothing was changed"),
+        ));
+    }
+    let mut parts = line.split_whitespace();
+    let Some(digest) = parts.next() else {
+        return Err(Refusal::new(
+            "check",
+            format!("the checksum of {tag} is empty; nothing was changed"),
+        ));
+    };
+    let asset_token = parts.next();
+    if parts.next().is_some() {
+        return Err(Refusal::new(
+            "check",
+            format!("the checksum of {tag} has unexpected fields; nothing was changed"),
+        ));
+    }
+    match asset_token {
+        Some(token) => {
+            let asset = token.strip_prefix('*').unwrap_or(token);
+            if asset != expected_asset {
+                return Err(Refusal::new(
+                    "check",
+                    format!(
+                        "the checksum of {tag} is for {asset}, not {expected_asset}; nothing was changed"
+                    ),
+                ));
+            }
+        }
+        None if require_asset => {
+            return Err(Refusal::new(
+                "check",
+                format!(
+                    "the checksum of {tag} does not name {expected_asset}; nothing was changed"
+                ),
+            ));
+        }
+        None => {}
+    }
+    Ok(digest.to_lowercase())
 }
 
 pub struct AppSwap<'a> {

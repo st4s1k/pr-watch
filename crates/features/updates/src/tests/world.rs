@@ -215,7 +215,8 @@ impl World {
 
 pub(crate) fn write_asset(folder: &Path, name: &str, archive: &[u8], digest: &str) {
     let bytes = if name.ends_with(".sha256") {
-        format!("{digest}  PR-Watch.zip\n").into_bytes()
+        let asset = name.strip_suffix(".sha256").unwrap_or("PR-Watch.zip");
+        format!("{digest}  {asset}\n").into_bytes()
     } else {
         archive.to_vec()
     };

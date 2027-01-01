@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Verify signed asset filename in updater checksum check
+
+- **Fixed** The updater now checks the filename inside each `.sha256` file before installing a release archive.
+  It previously ignored that filename and could accept a signed checksum meant for an older release or another edition.
+
 ### Fix zbus security advisory
 
 - **Fixed** PR Watch now uses `zbus` `5.19.3` (and `zbus_macros` `5.19.3`) to close security

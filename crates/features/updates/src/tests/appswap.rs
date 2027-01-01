@@ -1383,3 +1383,121 @@ fn download_verified_rejects_missing_or_invalid_checksum_signature() {
         invalid_err.why
     );
 }
+
+#[test]
+fn signed_checksum_for_another_asset_name_is_refused() {
+    let (pair, trust) = keypair(29);
+    let archive = zipped("v1.1.0");
+    let sha = format!("{}  PR-Watch-v1.0.0.zip\n", AppSwap::sha256_hex(&archive)).into_bytes();
+    let sig = format!("{}\n", STANDARD.encode(pair.sign(&sha).as_ref())).into_bytes();
+
+    let mut world = World::new("ed25519-wrong-asset");
+    let here = world.app("github.com/acme/pr-watch");
+    serve_signed(&mut world, archive, sha, sig);
+    signed(&mut world);
+
+    let err = AppSwap {
+        state_dir: &world.state_dir,
+        here: &here,
+        feed: &world.feed,
+        programs: &world.programs,
+        system: System::Mac,
+        ops: &REAL_OPS,
+        trust,
+    }
+    .install(&signed_release(release()))
+    .err()
+    .expect("checksum naming another asset must fail");
+
+    assert_eq!(err.step, "check");
+    assert_eq!(version(&here), "v1.0.0");
+}
+
+#[test]
+fn checksum_line_checks_asset_name_and_format() {
+    let (pair, trust) = keypair(30);
+    let archive = zipped("v1.1.0");
+    let digest = AppSwap::sha256_hex(&archive);
+
+    let star_sha = format!("{digest} *PR-Watch-v1.1.0.zip\n").into_bytes();
+    let star_sig = format!("{}\n", STANDARD.encode(pair.sign(&star_sha).as_ref())).into_bytes();
+    let mut star_world = World::new("checksum-star-prefix");
+    let star_here = star_world.app("github.com/acme/pr-watch");
+    serve_signed(&mut star_world, archive.clone(), star_sha, star_sig);
+    signed(&mut star_world);
+    AppSwap {
+        state_dir: &star_world.state_dir,
+        here: &star_here,
+        feed: &star_world.feed,
+        programs: &star_world.programs,
+        system: System::Mac,
+        ops: &REAL_OPS,
+        trust: trust.clone(),
+    }
+    .install(&signed_release(release()))
+    .unwrap_or_else(|r| panic!("{}: {}", r.step, r.why));
+    assert_eq!(version(&star_here), "v1.1.0");
+
+    let bare_sha = format!("{digest}\n").into_bytes();
+    let bare_sig = format!("{}\n", STANDARD.encode(pair.sign(&bare_sha).as_ref())).into_bytes();
+    let mut bare_req_world = World::new("checksum-bare-required");
+    let bare_req_here = bare_req_world.app("github.com/acme/pr-watch");
+    serve_signed(
+        &mut bare_req_world,
+        archive.clone(),
+        bare_sha.clone(),
+        bare_sig,
+    );
+    let err = AppSwap {
+        state_dir: &bare_req_world.state_dir,
+        here: &bare_req_here,
+        feed: &bare_req_world.feed,
+        programs: &bare_req_world.programs,
+        system: System::Mac,
+        ops: &REAL_OPS,
+        trust: trust.clone(),
+    }
+    .install(&signed_release(release()))
+    .err()
+    .expect("missing asset name must fail under Required");
+    assert_eq!(err.step, "check");
+    assert_eq!(version(&bare_req_here), "v1.0.0");
+
+    let multi_sha =
+        format!("{digest}  PR-Watch-v1.1.0.zip\n{digest}  PR-Watch-v1.0.0.zip\n").into_bytes();
+    let multi_sig = format!("{}\n", STANDARD.encode(pair.sign(&multi_sha).as_ref())).into_bytes();
+    let mut multi_world = World::new("checksum-multiline");
+    let multi_here = multi_world.app("github.com/acme/pr-watch");
+    serve_signed(&mut multi_world, archive.clone(), multi_sha, multi_sig);
+    let err = AppSwap {
+        state_dir: &multi_world.state_dir,
+        here: &multi_here,
+        feed: &multi_world.feed,
+        programs: &multi_world.programs,
+        system: System::Mac,
+        ops: &REAL_OPS,
+        trust,
+    }
+    .install(&signed_release(release()))
+    .err()
+    .expect("multi-line checksum must fail");
+    assert_eq!(err.step, "check");
+    assert_eq!(version(&multi_here), "v1.0.0");
+
+    let mut bare_dis_world = World::new("checksum-bare-disabled");
+    let bare_dis_here = bare_dis_world.app("github.com/acme/pr-watch");
+    serve_signed(&mut bare_dis_world, archive.clone(), bare_sha, Vec::new());
+    signed(&mut bare_dis_world);
+    assert!(install(&bare_dis_world, &bare_dis_here).is_ok());
+    assert_eq!(version(&bare_dis_here), "v1.1.0");
+
+    let wrong_sha = format!("{digest}  PR-Watch-v1.0.0.zip\n").into_bytes();
+    let mut wrong_dis_world = World::new("checksum-wrong-disabled");
+    let wrong_dis_here = wrong_dis_world.app("github.com/acme/pr-watch");
+    serve_signed(&mut wrong_dis_world, archive, wrong_sha, Vec::new());
+    assert_eq!(
+        install(&wrong_dis_world, &wrong_dis_here).map(drop),
+        Err("check")
+    );
+    assert_eq!(version(&wrong_dis_here), "v1.0.0");
+}

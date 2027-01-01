@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fix zbus security advisory
+
+- **Fixed** PR Watch now uses `zbus` `5.19.3` (and `zbus_macros` `5.19.3`) to close security
+  advisory `RUSTSEC-2026-0752`. This resolves a D-Bus deadlock bug in `Cargo.lock`.
+
 ### Docs match the app: Health, panels, Unblock, and auth
 
 - **Changed** Nothing changes for you, only docs and the `prw-pr-review` skill. Nine doc pages now match v1.475.0

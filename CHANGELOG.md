@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Stop false Antigravity plan limit hits on running lines and numbers
+
+- **Fixed** Antigravity sessions no longer stop as plan limit hits when their screen shows ticket keys, ports, or text with `429`.
+  Plan limit checks now skip tool, thought, prompt, and spinner lines and match only real limit banners or HTTP 429 errors.
+
 ### Remove leftover Slack credentials from the password store
 
 - **Fixed** PR Watch now removes any leftover `pr-watch-slack` credential from your password store on startup.

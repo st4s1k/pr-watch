@@ -47,6 +47,34 @@ fn agy_plan_limit_detects_quota_errors_on_screen() {
 }
 
 #[test]
+fn agy_plan_limit_ignores_running_lines_chrome_and_numbers_on_screen() {
+    for screen in [
+        vec!["● Running (pr-watch jira changes ABC-4291) (ctrl+o to expand)"],
+        vec!["○ Thinking about quota and rate limit for #4290"],
+        vec!["… checking :4291 and 429"],
+        vec!["└ Error: 429 Too Many Requests: quota exceeded"],
+        vec!["> fix quota and rate limit for ABC-4291"],
+        vec!["The ticket ABC-4291 mentions quota, rate limit, #4290, :4291, and 429"],
+    ] {
+        assert_eq!(
+            PlanLimit::on_screen_for(Cli::Agy, &lines(&screen)),
+            None,
+            "{screen:?}"
+        );
+    }
+    for banner in [
+        "Error: 429 Too Many Requests: quota exceeded",
+        "RESOURCE_EXHAUSTED: quota exceeded",
+        "You've hit your usage limit",
+    ] {
+        assert!(
+            PlanLimit::on_screen_for(Cli::Agy, &lines(&[banner])).is_some(),
+            "{banner}"
+        );
+    }
+}
+
+#[test]
 fn plan_until_holds_each_provider_separately() {
     let dir = prw_types::fresh_dir("prw-plan-until");
     let state_dir = StateDir::new(&dir);

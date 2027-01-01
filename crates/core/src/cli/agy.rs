@@ -15,6 +15,7 @@ use prw_types::conversationid::ConversationId;
 use prw_types::hostpath::HostPath;
 use prw_types::statedir::StateDir;
 
+use super::agylimit::AgyLimit;
 use super::agyusage::AgyUsage;
 use super::agyworkspace::AgyWorkspace;
 use super::cliprovider::CliProvider;
@@ -242,13 +243,7 @@ impl Agy {
     }
 
     pub fn limit_text(text: &str) -> bool {
-        let lower = text.to_lowercase();
-        lower.contains("quota")
-            || lower.contains("rate limit")
-            || lower.contains("rate_limit")
-            || lower.contains("resource_exhausted")
-            || lower.contains("too many requests")
-            || lower.contains("429")
+        AgyLimit::limit_text(text)
     }
 
     fn strip_user_request(raw: &str) -> String {
@@ -744,13 +739,9 @@ impl CliProvider for Agy {
                 }
                 None
             }
-            LimitSource::Screen(lines) => LimitHit::on_screen(lines)
-                .or_else(|| {
-                    LimitHit::screen_tail(lines)
-                        .into_iter()
-                        .find(|said| Self::limit_text(said))
-                })
-                .map(|text| LimitHit { text, at: None }),
+            LimitSource::Screen(lines) => {
+                AgyLimit::on_screen(lines).map(|text| LimitHit { text, at: None })
+            }
         }
     }
 }

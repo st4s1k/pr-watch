@@ -89,6 +89,76 @@ fn an_agy_logs_last_answer_is_its_quota_error() {
 }
 
 #[test]
+fn agy_log_limit_matches_http_429_and_ignores_ticket_key_429() {
+    let dir = prw_types::fresh_dir("prw-limit-agy-429");
+    let http_429 = dir.join("http_429.jsonl");
+    std::fs::write(
+        &http_429,
+        r#"{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"ERROR","error":"HTTP 429","created_at":"2026-12-31T20:00:00Z","content":""}"#,
+    )
+    .unwrap();
+    let hit =
+        LimitHit::last_in(&SessionLog::at(Cli::Agy, http_429)).expect("HTTP 429 error must match");
+    assert_eq!(hit.text, "HTTP 429");
+
+    let ticket_err = dir.join("ticket_err.jsonl");
+    std::fs::write(
+        &ticket_err,
+        r#"{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"ERROR","error":"command failed for ABC-4291","created_at":"2026-12-31T20:01:00Z","content":""}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        LimitHit::last_in(&SessionLog::at(Cli::Agy, ticket_err)),
+        None
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn agy_screen_limit_ignores_tui_chrome_and_numbers_but_matches_real_banners() {
+    let provider = Cli::Agy.provider();
+    for ignored in [
+        "● Running (pr-watch jira changes ABC-4291) (ctrl+o to expand)",
+        "● Read(crates/core/src/cli/agy.rs) quota rate limit 429",
+        "○ Thinking about quota and rate limit for #4290",
+        "… checking port :4291 and HTTP 429 handling",
+        "└ Error: 429 Too Many Requests: quota exceeded",
+        "├ RESOURCE_EXHAUSTED: quota exceeded",
+        "│ HTTP 429 Too Many Requests",
+        "> check quota and rate limit on ABC-4291",
+        "❯ fix #4290 and :4291",
+        "⠋ Running tests for HTTP 429",
+        "Check the quota before starting another pass",
+        "This PR touches rate limit config for issue #4290",
+        "Listening on :4291 with 429 items queued",
+        "Error: failed to load ticket ABC-4291",
+    ] {
+        let lines = vec![ignored.to_string()];
+        assert_eq!(
+            provider.limit_hit(&LimitSource::Screen(&lines)),
+            None,
+            "must ignore: {ignored}"
+        );
+    }
+
+    for banner in [
+        "Error: 429 Too Many Requests: quota exceeded",
+        "RESOURCE_EXHAUSTED: quota exceeded",
+        "You've hit your usage limit",
+        "API error: HTTP 429",
+        "429 Too Many Requests",
+        "Quota exceeded for model",
+        "Rate limit exceeded",
+    ] {
+        let lines = vec![banner.to_string()];
+        assert!(
+            provider.limit_hit(&LimitSource::Screen(&lines)).is_some(),
+            "must match: {banner}"
+        );
+    }
+}
+
+#[test]
 fn claude_subscription_refusal_matches_screen_and_ignores_tool_output() {
     let refusal_screen: Vec<String> = [
         "Claude Code can't use your Claude subscription",

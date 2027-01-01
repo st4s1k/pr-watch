@@ -4638,7 +4638,11 @@ mod reviews_private_ticket_reads {
     }
 
     fn decide(w: &common::World, text: &str) {
-        let added = w.s.prw(&["decision", "ORD-5", text, "--link", LINK]);
+        let added = w.s.prw_with(
+            &[("PRW_NOW", T1)],
+            "",
+            &["decision", "ORD-5", text, "--link", LINK],
+        );
         assert_eq!(added.code, 0, "{}", added.err);
     }
 

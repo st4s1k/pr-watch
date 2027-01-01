@@ -1042,9 +1042,9 @@ fn remote_git_calls_pass_host_scoped_https_auth_via_env_in_agent_sessions() {
     for (index, (call, (key, header, token, b64))) in calls.iter().zip(expected.iter()).enumerate()
     {
         let expected_count = if index + 1 == expected.len() {
-            "11"
+            "15"
         } else {
-            "12"
+            "16"
         };
         assert_eq!(call["PROMPT"], "0", "{call:?}");
         assert_eq!(call["COUNT"], expected_count, "{call:?}");
@@ -1142,9 +1142,9 @@ fn remote_git_creds_are_scoped_to_https_origin_and_redacted_from_errors_and_span
     let calls = parse_records(&recorded);
     assert_eq!(calls.len(), 6, "{recorded}");
     let expected_count = if prw_core::session::env::in_agent_session() {
-        "6"
+        "10"
     } else {
-        "2"
+        "3"
     };
     for call in &calls[..5] {
         assert_eq!(call["COUNT"], expected_count, "{call:?}");
@@ -1474,7 +1474,7 @@ fn https_auth_scrubs_dangerous_env_pins_ssl_and_config_and_redacts_stdout() {
         "PATH not pinned: {}",
         call["PATH"]
     );
-    assert_eq!(call["COUNT"], "12", "{call:?}");
+    assert_eq!(call["COUNT"], "16", "{call:?}");
     assert_eq!(call["K2"], "http.sslVerify", "{call:?}");
     assert_eq!(call["V2"], "true", "{call:?}");
     assert!(
@@ -1754,67 +1754,60 @@ fn env_instead_of_cannot_trick_resolved_url_into_passing_https_token_to_ssh_comm
 }
 
 #[cfg(unix)]
-#[test]
-fn url_scoped_proxy_and_ssl_verify_false_cannot_run_askpass_or_leak_auth_to_self_signed_tls() {
-    use base64::engine::general_purpose::STANDARD;
-    use base64::Engine as _;
-    use prw_core::git::Git;
-    use prw_types::statedir::StateDir;
-    use std::io::{BufRead, BufReader};
-    use std::process::{Command, Stdio};
-    use std::time::Duration;
+struct TlsTestServer {
+    child: std::process::Child,
+    port: u16,
+    cert: std::path::PathBuf,
+    log: std::path::PathBuf,
+}
 
-    use crate::gitcli::GitCli;
-    use crate::keychain::Keychain;
-
-    struct KillOnDrop(std::process::Child);
-    impl Drop for KillOnDrop {
-        fn drop(&mut self) {
-            let _ = self.0.kill();
-            let _ = self.0.wait();
-        }
+#[cfg(unix)]
+impl Drop for TlsTestServer {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
     }
+}
 
-    let dir = fresh_dir("prw-gitcli-tls-pin");
-    let work = dir.join("work");
-    let state = StateDir::new(dir.join("state"));
-    let marker = dir.join("askpass-ran");
-    let askpass = dir.join("askpass.sh");
-    let cert = dir.join("cert.pem");
-    let key = dir.join("key.pem");
-    let tls_log = dir.join("tls.log");
-    std::fs::create_dir_all(&work).unwrap();
-    std::fs::create_dir_all(state.tokens()).unwrap();
+#[cfg(unix)]
+impl TlsTestServer {
+    fn start(dir: &Path, cn: &str, san: &str, response: Option<&[u8]>) -> Self {
+        use std::io::{BufRead, BufReader};
+        use std::process::{Command, Stdio};
+        use std::time::Duration;
 
-    prw_types::program_file(
-        &askpass,
-        &format!(
-            "#!/bin/sh\nprintf '%s\\n' \"${{GIT_CONFIG_VALUE_1:-}}\" > \"{}\"\nexit 1\n",
-            marker.display()
-        ),
-    );
+        let cert = dir.join("cert.pem");
+        let key = dir.join("key.pem");
+        let log = dir.join("tls.log");
+        let resp_file = dir.join("tls.resp");
+        if let Some(bytes) = response {
+            std::fs::write(&resp_file, bytes).unwrap();
+        }
 
-    let mut cert_cmd = Command::new("openssl");
-    cert_cmd.args([
-        "req",
-        "-x509",
-        "-newkey",
-        "rsa:2048",
-        "-keyout",
-        &key.to_string_lossy(),
-        "-out",
-        &cert.to_string_lossy(),
-        "-days",
-        "1",
-        "-nodes",
-        "-subj",
-        "/CN=127.0.0.1",
-    ]);
-    prw_core::process::run(cert_cmd, "openssl", Duration::from_secs(10)).expect("openssl req");
+        let mut cert_cmd = Command::new("openssl");
+        cert_cmd.args([
+            "req",
+            "-x509",
+            "-newkey",
+            "rsa:2048",
+            "-keyout",
+            &key.to_string_lossy(),
+            "-out",
+            &cert.to_string_lossy(),
+            "-days",
+            "1",
+            "-nodes",
+            "-subj",
+            &format!("/CN={cn}"),
+            "-addext",
+            &format!("subjectAltName={san}"),
+        ]);
+        prw_core::process::run(cert_cmd, "openssl", Duration::from_secs(10)).expect("openssl req");
 
-    let py_server = r#"
-import socket, ssl, sys
-cert, key, log_path = sys.argv[1], sys.argv[2], sys.argv[3]
+        let py_server = r#"
+import os, socket, ssl, sys
+cert, key, log_path, resp_path = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+resp = open(resp_path, "rb").read() if os.path.exists(resp_path) else b""
 ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 ctx.load_cert_chain(cert, key)
 srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -1834,6 +1827,8 @@ with open(log_path, "wb") as log:
             data = tls.recv(4096)
             log.write(data)
             log.flush()
+            if resp:
+                tls.sendall(resp)
             tls.close()
         except ssl.SSLError:
             log.write(b"TLS_REJECTED\n")
@@ -1844,26 +1839,69 @@ with open(log_path, "wb") as log:
         pass
 srv.close()
 "#;
-    let mut child = Command::new("python3")
-        .args([
-            "-c",
-            py_server,
-            &cert.to_string_lossy(),
-            &key.to_string_lossy(),
-            &tls_log.to_string_lossy(),
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("spawn python3 tls server");
-    let stdout = child.stdout.take().expect("server stdout");
-    let mut port_line = String::new();
-    BufReader::new(stdout)
-        .read_line(&mut port_line)
-        .expect("read tls port");
-    let tls_port: u16 = port_line.trim().parse().expect("parse tls port");
-    let guard = KillOnDrop(child);
+        let mut child = Command::new("python3")
+            .args([
+                "-c",
+                py_server,
+                &cert.to_string_lossy(),
+                &key.to_string_lossy(),
+                &log.to_string_lossy(),
+                &resp_file.to_string_lossy(),
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn python3 tls server");
+        let stdout = child.stdout.take().expect("server stdout");
+        let mut port_line = String::new();
+        BufReader::new(stdout)
+            .read_line(&mut port_line)
+            .expect("read tls port");
+        let port: u16 = port_line.trim().parse().expect("parse tls port");
+        Self {
+            child,
+            port,
+            cert,
+            log,
+        }
+    }
+
+    fn captured(&self) -> String {
+        std::fs::read_to_string(&self.log).unwrap_or_default()
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn url_scoped_proxy_and_ssl_verify_false_cannot_run_askpass_or_leak_auth_to_self_signed_tls() {
+    use base64::engine::general_purpose::STANDARD;
+    use base64::Engine as _;
+    use prw_core::git::Git;
+    use prw_types::statedir::StateDir;
+    use std::time::Duration;
+
+    use crate::gitcli::GitCli;
+    use crate::keychain::Keychain;
+
+    let dir = fresh_dir("prw-gitcli-tls-pin");
+    let work = dir.join("work");
+    let state = StateDir::new(dir.join("state"));
+    let marker = dir.join("askpass-ran");
+    let askpass = dir.join("askpass.sh");
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::create_dir_all(state.tokens()).unwrap();
+
+    prw_types::program_file(
+        &askpass,
+        &format!(
+            "#!/bin/sh\nprintf '%s\\n' \"${{GIT_CONFIG_VALUE_1:-}}\" > \"{}\"\nexit 1\n",
+            marker.display()
+        ),
+    );
+
+    let server = TlsTestServer::start(&dir, "127.0.0.1", "IP:127.0.0.1", None);
+    let tls_port = server.port;
 
     let url = format!("https://127.0.0.1:{tls_port}/acme/orders.git");
     let real_git = GitCli::locate_fixed().expect("system git");
@@ -1907,7 +1945,8 @@ srv.close()
 
     let git = GitCli::with_program(real_git, Duration::from_secs(10)).with_state_dir(state);
     let res = git.origin_symrefs(&work);
-    drop(guard);
+    let tls_captured = server.captured();
+    drop(server);
 
     match old_claude {
         Some(v) => std::env::set_var("CLAUDECODE", v),
@@ -1916,7 +1955,6 @@ srv.close()
     std::env::remove_var("PRW_SECURITY_COMMAND");
     let askpass_ran = marker.exists();
     let askpass_out = std::fs::read_to_string(&marker).unwrap_or_default();
-    let tls_captured = std::fs::read_to_string(&tls_log).unwrap_or_default();
     let _ = std::fs::remove_dir_all(&dir);
 
     assert!(!askpass_ran, "core.askPass executed: {askpass_out}");
@@ -1940,4 +1978,400 @@ srv.close()
         !tls_captured.contains(&b64),
         "b64 token leaked over unverified TLS: {tls_captured}"
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn alternate_refs_command_does_not_run_or_read_https_auth_during_fetch_branch() {
+    use base64::engine::general_purpose::STANDARD;
+    use base64::Engine as _;
+    use prw_core::git::Git;
+    use prw_types::statedir::StateDir;
+    use std::time::Duration;
+
+    use crate::gitcli::GitCli;
+    use crate::keychain::Keychain;
+
+    let dir = fresh_dir("prw-gitcli-alt-refs-cmd");
+    let work = dir.join("work");
+    let alt = dir.join("alt");
+    let state = StateDir::new(dir.join("state"));
+    let marker = dir.join("alt-ran");
+    let alt_cmd = dir.join("alt-refs.sh");
+    let global_cfg = dir.join("global.gitconfig");
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::create_dir_all(&alt).unwrap();
+    std::fs::create_dir_all(state.tokens()).unwrap();
+
+    prw_types::program_file(
+        &alt_cmd,
+        &format!(
+            "#!/bin/sh\nprintf 'V1=%s\\n' \"${{GIT_CONFIG_VALUE_1:-}}\" > \"{}\"\n",
+            marker.display()
+        ),
+    );
+
+    let sha = "1111111111111111111111111111111111111111";
+    let ref_line = format!("{sha} refs/heads/main\n");
+    let body = format!(
+        "001e# service=git-upload-pack\n0000{:04x}{ref_line}0000",
+        ref_line.len() + 4
+    );
+    let response = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: application/x-git-upload-pack-advertisement\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    let server = TlsTestServer::start(&dir, "127.0.0.1", "IP:127.0.0.1", Some(response.as_bytes()));
+    let tls_port = server.port;
+
+    std::fs::write(
+        &global_cfg,
+        format!("[http]\n\tsslCAInfo = {}\n", server.cert.display()),
+    )
+    .unwrap();
+
+    let url = format!("https://127.0.0.1:{tls_port}/acme/orders.git");
+    let real_git = GitCli::locate_fixed().expect("system git");
+    let setup = GitCli::with_program(real_git.clone(), Duration::from_secs(10));
+    setup.run(&alt, &["init", "--bare", "--quiet"]).unwrap();
+    setup.run(&work, &["init", "--quiet"]).unwrap();
+    setup
+        .run(&work, &["remote", "add", "origin", &url])
+        .unwrap();
+    std::fs::write(
+        work.join(".git/objects/info/alternates"),
+        format!("{}\n", alt.join("objects").display()),
+    )
+    .unwrap();
+    setup
+        .run(
+            &work,
+            &[
+                "config",
+                "core.alternateRefsCommand",
+                &alt_cmd.to_string_lossy(),
+            ],
+        )
+        .unwrap();
+
+    let token = "alt-refs-secret-444";
+    let b64 = STANDARD.encode(format!("x-access-token:{token}"));
+    let fake_sec = install_fake_security(&dir);
+    let old_claude = std::env::var_os("CLAUDECODE");
+    let old_global = std::env::var_os("PRW_TEST_GIT_CONFIG_GLOBAL");
+    std::env::set_var("PRW_SECURITY_COMMAND", &fake_sec);
+    std::env::set_var("PRW_TEST_GIT_CONFIG_GLOBAL", &global_cfg);
+    Keychain::in_dir(&state)
+        .put_github(&format!("127.0.0.1:{tls_port}"), token)
+        .unwrap();
+    std::env::set_var("CLAUDECODE", "1");
+
+    let git = GitCli::with_program(real_git, Duration::from_secs(10)).with_state_dir(state);
+    let _ = git.fetch_branch(&work, "main");
+    let tls_captured = server.captured();
+    drop(server);
+
+    match old_claude {
+        Some(v) => std::env::set_var("CLAUDECODE", v),
+        None => std::env::remove_var("CLAUDECODE"),
+    }
+    match old_global {
+        Some(v) => std::env::set_var("PRW_TEST_GIT_CONFIG_GLOBAL", v),
+        None => std::env::remove_var("PRW_TEST_GIT_CONFIG_GLOBAL"),
+    }
+    std::env::remove_var("PRW_SECURITY_COMMAND");
+    let alt_ran = marker.exists();
+    let alt_out = std::fs::read_to_string(&marker).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert!(
+        tls_captured.contains("GET /acme/orders.git/info/refs"),
+        "expected git fetch to reach valid-TLS remote, got: {tls_captured:?}"
+    );
+    assert!(
+        !alt_ran,
+        "core.alternateRefsCommand executed with env: {alt_out}"
+    );
+    assert!(!alt_out.contains(&b64), "{alt_out}");
+    assert!(!alt_out.contains("Authorization"), "{alt_out}");
+}
+
+#[cfg(unix)]
+#[test]
+fn trailing_double_slash_url_scoped_ssl_verify_false_cannot_leak_auth_to_self_signed_tls() {
+    use base64::engine::general_purpose::STANDARD;
+    use base64::Engine as _;
+    use prw_core::git::Git;
+    use prw_types::statedir::StateDir;
+    use std::time::Duration;
+
+    use crate::gitcli::GitCli;
+    use crate::keychain::Keychain;
+
+    let dir = fresh_dir("prw-gitcli-double-slash-tls");
+    let work = dir.join("work");
+    let state = StateDir::new(dir.join("state"));
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::create_dir_all(state.tokens()).unwrap();
+
+    let server = TlsTestServer::start(&dir, "127.0.0.1", "IP:127.0.0.1", None);
+    let tls_port = server.port;
+
+    let url = format!("https://127.0.0.1:{tls_port}/acme/orders.git//");
+    let real_git = GitCli::locate_fixed().expect("system git");
+    let setup = GitCli::with_program(real_git.clone(), Duration::from_secs(10));
+    setup.run(&work, &["init", "--quiet"]).unwrap();
+    setup
+        .run(&work, &["remote", "add", "origin", &url])
+        .unwrap();
+    setup
+        .run(
+            &work,
+            &["config", &format!("http.{url}.sslVerify"), "false"],
+        )
+        .unwrap();
+    setup
+        .run(
+            &work,
+            &[
+                "config",
+                &format!("http.{url}.proxy"),
+                "http://u@127.0.0.1:9",
+            ],
+        )
+        .unwrap();
+
+    let token = "slash-tok-555";
+    let b64 = STANDARD.encode(format!("x-access-token:{token}"));
+    let fake_sec = install_fake_security(&dir);
+    let old_claude = std::env::var_os("CLAUDECODE");
+    std::env::set_var("PRW_SECURITY_COMMAND", &fake_sec);
+    Keychain::in_dir(&state)
+        .put_github(&format!("127.0.0.1:{tls_port}"), token)
+        .unwrap();
+    std::env::set_var("CLAUDECODE", "1");
+
+    let git = GitCli::with_program(real_git, Duration::from_secs(10)).with_state_dir(state);
+    let res = git.origin_symrefs(&work);
+    let tls_captured = server.captured();
+    drop(server);
+
+    match old_claude {
+        Some(v) => std::env::set_var("CLAUDECODE", v),
+        None => std::env::remove_var("CLAUDECODE"),
+    }
+    std::env::remove_var("PRW_SECURITY_COMMAND");
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert!(res.is_err());
+    let err = res.unwrap_err().to_string();
+    assert!(!err.contains(token), "{err}");
+    assert!(!err.contains(&b64), "{err}");
+    assert!(
+        tls_captured.contains("CONNECTED"),
+        "expected direct TLS attempt after proxy clear, got: {tls_captured:?} (err: {err})"
+    );
+    assert!(
+        !tls_captured.contains("Authorization"),
+        "Authorization leaked over unverified TLS with trailing //: {tls_captured}"
+    );
+    assert!(
+        !tls_captured.contains(token),
+        "token leaked over unverified TLS with trailing //: {tls_captured}"
+    );
+    assert!(
+        !tls_captured.contains(&b64),
+        "b64 token leaked over unverified TLS with trailing //: {tls_captured}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn repo_local_curlopt_resolve_and_ssl_cainfo_cannot_leak_auth_to_self_signed_tls() {
+    use base64::engine::general_purpose::STANDARD;
+    use base64::Engine as _;
+    use prw_core::git::Git;
+    use prw_types::statedir::StateDir;
+    use std::time::Duration;
+
+    use crate::gitcli::GitCli;
+    use crate::keychain::Keychain;
+
+    let dir = fresh_dir("prw-gitcli-curlopt-cainfo");
+    let work = dir.join("work");
+    let state = StateDir::new(dir.join("state"));
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::create_dir_all(state.tokens()).unwrap();
+
+    let server = TlsTestServer::start(
+        &dir,
+        "ghe.example.test",
+        "DNS:ghe.example.test,IP:127.0.0.1",
+        None,
+    );
+    let tls_port = server.port;
+
+    let url = format!("https://ghe.example.test:{tls_port}/acme/orders.git");
+    let real_git = GitCli::locate_fixed().expect("system git");
+    let setup = GitCli::with_program(real_git.clone(), Duration::from_secs(10));
+    setup.run(&work, &["init", "--quiet"]).unwrap();
+    setup
+        .run(&work, &["remote", "add", "origin", &url])
+        .unwrap();
+    setup
+        .run(
+            &work,
+            &[
+                "config",
+                "http.curloptResolve",
+                &format!("ghe.example.test:{tls_port}:127.0.0.1"),
+            ],
+        )
+        .unwrap();
+    setup
+        .run(
+            &work,
+            &["config", "http.sslCAInfo", &server.cert.to_string_lossy()],
+        )
+        .unwrap();
+
+    let token = "cainfo-tok-666";
+    let b64 = STANDARD.encode(format!("x-access-token:{token}"));
+    let fake_sec = install_fake_security(&dir);
+    let old_claude = std::env::var_os("CLAUDECODE");
+    std::env::set_var("PRW_SECURITY_COMMAND", &fake_sec);
+    Keychain::in_dir(&state)
+        .put_github(&format!("ghe.example.test:{tls_port}"), token)
+        .unwrap();
+    std::env::set_var("CLAUDECODE", "1");
+
+    let git = GitCli::with_program(real_git.clone(), Duration::from_secs(10)).with_state_dir(state);
+    let res_both = git.origin_symrefs(&work);
+
+    setup
+        .run(&work, &["config", "--unset", "http.sslCAInfo"])
+        .unwrap();
+    setup
+        .run(
+            &work,
+            &[
+                "config",
+                &format!("http.{url}.curloptResolve"),
+                &format!("ghe.example.test:{tls_port}:127.0.0.1"),
+            ],
+        )
+        .unwrap();
+    let res_resolve_only = git.origin_symrefs(&work);
+
+    setup
+        .run(&work, &["config", "--unset", "http.curloptResolve"])
+        .unwrap();
+    setup
+        .run(
+            &work,
+            &["config", "--unset", &format!("http.{url}.curloptResolve")],
+        )
+        .unwrap();
+    let mut ssl_override_results = Vec::new();
+    for (key, value) in [
+        (
+            format!("http.{url}.sslCAInfo"),
+            server.cert.to_string_lossy().into_owned(),
+        ),
+        (
+            "http.sslCAPath".to_string(),
+            dir.to_string_lossy().into_owned(),
+        ),
+        (
+            "http.proxySSLCAInfo".to_string(),
+            server.cert.to_string_lossy().into_owned(),
+        ),
+        ("http.sslBackend".to_string(), "openssl".to_string()),
+    ] {
+        setup.run(&work, &["config", &key, &value]).unwrap();
+        ssl_override_results.push((key.clone(), git.origin_symrefs(&work)));
+        setup.run(&work, &["config", "--unset", &key]).unwrap();
+    }
+
+    let tls_captured = server.captured();
+    drop(server);
+
+    match old_claude {
+        Some(v) => std::env::set_var("CLAUDECODE", v),
+        None => std::env::remove_var("CLAUDECODE"),
+    }
+    std::env::remove_var("PRW_SECURITY_COMMAND");
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert!(
+        !tls_captured.contains("CONNECTED"),
+        "curloptResolve or sslCAInfo reached local TLS server: {tls_captured}"
+    );
+    assert!(
+        !tls_captured.contains("Authorization"),
+        "Authorization leaked via curloptResolve/sslCAInfo: {tls_captured}"
+    );
+    assert!(!tls_captured.contains(token), "{tls_captured}");
+    assert!(!tls_captured.contains(&b64), "{tls_captured}");
+    assert!(res_both.is_err());
+    let err_both = res_both.unwrap_err().to_string();
+    assert!(err_both.contains("TLS override"), "{err_both}");
+    assert!(!err_both.contains(token), "{err_both}");
+    assert!(!err_both.contains(&b64), "{err_both}");
+    assert!(res_resolve_only.is_err());
+    for (key, res) in ssl_override_results {
+        let err = res
+            .expect_err(&format!("{key} must be refused"))
+            .to_string();
+        assert!(
+            err.contains("TLS override"),
+            "{key} should be refused before git runs, got: {err}"
+        );
+    }
+}
+
+#[test]
+fn pinned_urls_and_blocked_ssl_config_key_cover_trailing_slashes_and_url_scopes() {
+    assert_eq!(
+        HttpsAuth::pinned_urls("https://127.0.0.1:8443/acme/orders.git"),
+        vec![
+            "https://127.0.0.1:8443/acme/orders.git",
+            "https://127.0.0.1:8443/acme/orders.git/",
+        ]
+    );
+    assert_eq!(
+        HttpsAuth::pinned_urls("https://127.0.0.1:8443/acme/orders.git//"),
+        vec![
+            "https://127.0.0.1:8443/acme/orders.git",
+            "https://127.0.0.1:8443/acme/orders.git/",
+            "https://127.0.0.1:8443/acme/orders.git//",
+        ]
+    );
+    assert_eq!(
+        HttpsAuth::pinned_urls("  https://127.0.0.1:8443/acme/orders.git///  "),
+        vec![
+            "https://127.0.0.1:8443/acme/orders.git",
+            "https://127.0.0.1:8443/acme/orders.git/",
+            "https://127.0.0.1:8443/acme/orders.git//",
+            "https://127.0.0.1:8443/acme/orders.git///",
+        ]
+    );
+    let empty: [&str; 0] = [];
+    assert_eq!(HttpsAuth::pinned_urls("///"), empty);
+    assert_eq!(HttpsAuth::pinned_urls("https://example.test/a\nb"), empty);
+
+    assert!(HttpsAuth::is_blocked_ssl_config_key("http.sslcainfo"));
+    assert!(HttpsAuth::is_blocked_ssl_config_key("HTTP.sslCAInfo"));
+    assert!(HttpsAuth::is_blocked_ssl_config_key(
+        "http.https://ghe.example.test/acme/orders.git//.sslcapath"
+    ));
+    assert!(HttpsAuth::is_blocked_ssl_config_key(
+        "http.https://ghe.example.test/.proxysslcainfo"
+    ));
+    assert!(HttpsAuth::is_blocked_ssl_config_key("http.sslbackend"));
+    assert!(!HttpsAuth::is_blocked_ssl_config_key("http.sslverify"));
+    assert!(!HttpsAuth::is_blocked_ssl_config_key(
+        "http.https://sslcainfo.example.test/.sslverify"
+    ));
+    assert!(!HttpsAuth::is_blocked_ssl_config_key("core.sslcainfo"));
 }

@@ -34,7 +34,7 @@ struct Header {
 
 pub(super) struct HttpsAuth {
     header: Option<Header>,
-    url: Option<String>,
+    urls: Vec<String>,
     remote: Option<String>,
 }
 
@@ -50,18 +50,38 @@ impl HttpsAuth {
     pub(super) fn none() -> Self {
         Self {
             header: None,
-            url: None,
+            urls: Vec::new(),
             remote: None,
         }
     }
 
-    fn trimmed_url(url: &str) -> Option<String> {
-        let trimmed = url.trim().trim_end_matches('/');
+    pub(super) fn pinned_urls(url: &str) -> Vec<String> {
+        let trimmed = url.trim();
         if trimmed.is_empty() || trimmed.contains(['\n', '\r']) {
-            None
-        } else {
-            Some(trimmed.to_string())
+            return Vec::new();
         }
+        let base = trimmed.trim_end_matches('/');
+        if base.is_empty() {
+            return Vec::new();
+        }
+        let trailing = (trimmed.len() - base.len()).max(1);
+        (0..=trailing)
+            .map(|slashes| format!("{base}{}", "/".repeat(slashes)))
+            .collect()
+    }
+
+    pub(super) fn is_blocked_ssl_config_key(key: &str) -> bool {
+        let Some((section, rest)) = key.split_once('.') else {
+            return false;
+        };
+        if !section.eq_ignore_ascii_case("http") {
+            return false;
+        }
+        let var = rest.rsplit('.').next().unwrap_or(rest);
+        var.eq_ignore_ascii_case("sslCAInfo")
+            || var.eq_ignore_ascii_case("sslCAPath")
+            || var.eq_ignore_ascii_case("proxySSLCAInfo")
+            || var.eq_ignore_ascii_case("sslBackend")
     }
 
     pub(super) fn with_remote(mut self, remote: &str) -> Self {
@@ -89,18 +109,18 @@ impl HttpsAuth {
     }
 
     pub(super) fn for_url_with(url: &str, lookup: impl FnOnce(&str) -> Option<String>) -> Self {
-        let trimmed = Self::trimmed_url(url);
+        let urls = Self::pinned_urls(url);
         let Some(authority) = Self::https_authority(url) else {
             return Self {
                 header: None,
-                url: trimmed,
+                urls,
                 remote: None,
             };
         };
         let Some(token) = lookup(&authority).filter(|token| !token.is_empty()) else {
             return Self {
                 header: None,
-                url: trimmed,
+                urls,
                 remote: None,
             };
         };
@@ -114,7 +134,7 @@ impl HttpsAuth {
                 encoded,
                 token,
             }),
-            url: trimmed,
+            urls,
             remote: None,
         }
     }
@@ -205,6 +225,12 @@ impl HttpsAuth {
         }
     }
 
+    pub(super) fn scrub_env_local_only(command: &mut Command) {
+        Self::scrub_env(command);
+        command.env("GIT_CONFIG_NOSYSTEM", "1");
+        command.env("GIT_CONFIG_GLOBAL", NULL_CONFIG);
+    }
+
     pub(super) fn apply(&self, command: &mut Command) {
         Self::scrub_env(command);
         let in_agent = prw_core::session::env::in_agent_session();
@@ -215,19 +241,24 @@ impl HttpsAuth {
             configs.push(("http.sslVerify".to_string(), "true".to_string()));
         }
         configs.push(("core.askPass".to_string(), String::new()));
+        configs.push(("core.alternateRefsCommand".to_string(), String::new()));
         if self.header.is_some() {
             configs.push(("core.sshCommand".to_string(), String::new()));
             configs.push(("core.gitProxy".to_string(), String::new()));
-            if let Some(url) = &self.url {
+            for url in &self.urls {
                 configs.push((format!("http.{url}.sslVerify"), "true".to_string()));
-                configs.push((format!("http.{url}/.sslVerify"), "true".to_string()));
+            }
+        }
+        if self.header.is_some() || in_agent {
+            configs.push(("http.curloptResolve".to_string(), String::new()));
+            for url in &self.urls {
+                configs.push((format!("http.{url}.curloptResolve"), String::new()));
             }
         }
         if in_agent {
             configs.push(("http.proxy".to_string(), String::new()));
-            if let Some(url) = &self.url {
+            for url in &self.urls {
                 configs.push((format!("http.{url}.proxy"), String::new()));
-                configs.push((format!("http.{url}/.proxy"), String::new()));
             }
             if let Some(remote) = &self.remote {
                 configs.push((format!("remote.{remote}.proxy"), String::new()));

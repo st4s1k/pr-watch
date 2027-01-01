@@ -230,6 +230,54 @@ impl GitCli {
         )))
     }
 
+    fn local_ssl_override(&self, dir: &Path) -> Result<Option<String>, Failed> {
+        let mut command = self.command(dir, &["config", "--list", "--name-only", "-z"]);
+        HttpsAuth::scrub_env_local_only(&mut command);
+        let raw = prw_core::process::run_raw(command, "git", self.local_limit)?;
+        if raw.code != 0 {
+            let err = String::from_utf8_lossy(&raw.stderr);
+            return Err(Self::classify(Failed::Said(
+                err.lines()
+                    .last()
+                    .unwrap_or("git failed")
+                    .trim()
+                    .to_string(),
+            )));
+        }
+        let stdout = String::from_utf8_lossy(&raw.stdout);
+        Ok(stdout
+            .split('\0')
+            .filter(|key| !key.is_empty())
+            .find(|key| HttpsAuth::is_blocked_ssl_config_key(key))
+            .map(String::from))
+    }
+
+    fn exec_signed(&self, dir: &Path, remote: &str, args: &[&str]) -> Result<String, Failed> {
+        let is_push = args.first().copied() == Some("push");
+        let resolved = self.remote().resolved_url(dir, remote, is_push);
+        if prw_core::session::env::in_agent_session()
+            && resolved
+                .as_deref()
+                .is_some_and(|url| HttpsAuth::https_authority(url).is_some())
+        {
+            if let Some(key) = self.local_ssl_override(dir)? {
+                return Err(Failed::Said(format!(
+                    "refused repo-local git TLS override `{key}` in agent session"
+                )));
+            }
+        }
+        let auth = resolved
+            .map_or_else(HttpsAuth::none, |url| {
+                HttpsAuth::for_url(&url, self.state_dir.as_ref())
+            })
+            .with_remote(remote);
+        let mut command = self.command(dir, args);
+        auth.apply(&mut command);
+        prw_core::process::run(command, "git", LIMIT)
+            .map(|reply| auth.scrub(reply.out.trim()))
+            .map_err(|failed| Self::classify(auth.scrub_failed(failed)))
+    }
+
     pub(super) fn run_signed(
         &self,
         dir: &Path,
@@ -244,19 +292,7 @@ impl GitCli {
             why = tracing::field::Empty
         )
         .entered();
-        let is_push = args.first().copied() == Some("push");
-        let auth = self
-            .remote()
-            .resolved_url(dir, remote, is_push)
-            .map_or_else(HttpsAuth::none, |url| {
-                HttpsAuth::for_url(&url, self.state_dir.as_ref())
-            })
-            .with_remote(remote);
-        let mut command = self.command(dir, args);
-        auth.apply(&mut command);
-        let result = prw_core::process::run(command, "git", LIMIT)
-            .map(|reply| auth.scrub(reply.out.trim()))
-            .map_err(|failed| Self::classify(auth.scrub_failed(failed)));
+        let result = self.exec_signed(dir, remote, args);
         span.record("ok", result.is_ok());
         if let Err(ref failed) = result {
             span.record("why", Self::git_why(failed));

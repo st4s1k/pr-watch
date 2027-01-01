@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Close remaining local git config bypasses in HTTPS auth
+
+- **Fixed** Signed HTTPS `git` commands now clear `core.alternateRefsCommand` so a local repository cannot run a shell command with the `Authorization` header.
+- **Fixed** HTTPS `git` calls now pin `sslVerify`, `proxy`, and `curloptResolve` for every trailing-slash prefix up to the full remote URL.
+- **Fixed** Agent sessions now clear `http.curloptResolve` and refuse repo-local `sslCAInfo`, `sslCAPath`, `proxySSLCAInfo`, and `sslBackend` overrides before running HTTPS `git` commands.
+
 ### Skip all process kill callers in cargo mutants
 
 - **Fixed** Nothing changes for you, only mutation testing. `.cargo/mutants.toml` now skips all seven files

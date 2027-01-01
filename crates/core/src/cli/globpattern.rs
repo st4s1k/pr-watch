@@ -23,9 +23,10 @@ impl GlobPattern {
     pub(crate) fn expand_against(pattern: &str, base: &str) -> Result<Vec<String>, GlobError> {
         let mut out = Vec::new();
         for branch in Self::expand_braces(pattern)? {
-            let target = Self::branch_target(&branch, base)?;
-            if !out.contains(&target) {
-                out.push(target);
+            for target in Self::branch_targets(&branch, base)? {
+                if !out.contains(&target) {
+                    out.push(target);
+                }
             }
         }
         Ok(out)
@@ -131,26 +132,62 @@ impl GlobPattern {
         Ok(out)
     }
 
-    fn branch_target(branch: &str, base: &str) -> Result<String, GlobError> {
+    fn branch_targets(branch: &str, base: &str) -> Result<Vec<String>, GlobError> {
         let trimmed = branch.trim_start_matches('!');
         if trimmed.is_empty() {
-            return Ok(base.to_string());
+            return Ok(vec![base.to_string()]);
         }
         if GlobAtom::pattern_has_traversal(trimmed) {
             return Err(GlobError::ParentTraversal(branch.to_string()));
         }
         let (dir, tail) = Self::resolve_dir(trimmed, branch, base)?;
+        let mut targets = vec![dir.clone()];
+        if !cfg!(windows) && trimmed.contains('\\') {
+            if let Some(alt_dir) = Self::resolve_backslash_dir(trimmed, base) {
+                if !targets.contains(&alt_dir) {
+                    targets.push(alt_dir);
+                }
+            }
+        }
         let prefix_raw = &trimmed[..trimmed.len() - tail.len()];
-        if let Some(target) = Self::full_tokens_target(prefix_raw, base) {
-            return Ok(target);
+        let tokens_target = Self::full_tokens_target(prefix_raw, base)
+            .or_else(|| {
+                GlobAtom::tokens_tail_suffix(tail).map(|suffix| Self::join_path(&dir, &suffix))
+            })
+            .or_else(|| Self::full_tokens_target(trimmed, base));
+        if let Some(target) = tokens_target {
+            if !targets.contains(&target) {
+                targets.push(target);
+            }
         }
-        if let Some(suffix) = GlobAtom::tokens_tail_suffix(tail) {
-            return Ok(Self::join_path(&dir, &suffix));
+        Ok(targets)
+    }
+
+    fn resolve_backslash_dir(trimmed: &str, base: &str) -> Option<String> {
+        let dir = Self::split_raw_dir(trimmed).0?.replace('\\', "/");
+        if trimmed.starts_with(['~', '/']) {
+            Some(dir)
+        } else if dir != "." {
+            Some(Self::join_path(base, &dir))
+        } else {
+            Some(base.to_string())
         }
-        if let Some(target) = Self::full_tokens_target(trimmed, base) {
-            return Ok(target);
-        }
-        Ok(dir)
+    }
+
+    fn split_raw_dir(pattern: &str) -> (Option<&str>, &str) {
+        let prefix = match pattern.find(['*', '?', '[']) {
+            Some(at) => &pattern[..at],
+            None => return (Some(pattern), ""),
+        };
+        let Some(pos) = prefix.rfind(['/', '\\']) else {
+            return (None, pattern);
+        };
+        let dir = if pos == 0 {
+            &prefix[..1]
+        } else {
+            &prefix[..=pos]
+        };
+        (Some(dir), &pattern[pos + 1..])
     }
 
     fn split_root<'a>(trimmed: &'a str, base: &'a str) -> (&'a str, &'a str) {
@@ -239,19 +276,8 @@ impl GlobPattern {
 
     fn split_literal_dir(pattern: &str) -> (Option<String>, &str) {
         if cfg!(windows) {
-            let prefix = match pattern.find(['*', '?', '[']) {
-                Some(at) => &pattern[..at],
-                None => return (Some(pattern.to_string()), ""),
-            };
-            let Some(pos) = prefix.rfind(['/', '\\']) else {
-                return (None, pattern);
-            };
-            let dir = if pos == 0 {
-                prefix[..1].to_string()
-            } else {
-                prefix[..=pos].to_string()
-            };
-            return (Some(dir), &pattern[pos + 1..]);
+            let (dir, tail) = Self::split_raw_dir(pattern);
+            return (dir.map(str::to_string), tail);
         }
         let mut atoms = Vec::with_capacity(pattern.len());
         let mut ends = Vec::with_capacity(pattern.len());

@@ -2197,7 +2197,7 @@ fn claude_glob_and_grep_reject_wildcard_traversal_and_preserve_tokens_tail() {
             &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": "**/tokens/*"}})
         )
         .call,
-        Call::Read("tokens".into())
+        Call::ReadMany(vec![".".into(), "tokens".into()])
     );
     assert_eq!(
         Tools::parse(
@@ -2213,7 +2213,7 @@ fn claude_glob_and_grep_reject_wildcard_traversal_and_preserve_tokens_tail() {
             &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": "~/.pr-watch/*/tokens/*"}})
         )
         .call,
-        Call::Read("~/.pr-watch/tokens".into())
+        Call::ReadMany(vec!["~/.pr-watch/".into(), "~/.pr-watch/tokens".into()])
     );
     assert_eq!(
         Tools::parse(
@@ -2221,7 +2221,7 @@ fn claude_glob_and_grep_reject_wildcard_traversal_and_preserve_tokens_tail() {
             &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": "**/.pr-watch/tokens/*"}})
         )
         .call,
-        Call::Read(".pr-watch/tokens".into())
+        Call::ReadMany(vec![".".into(), "tokens".into()])
     );
     assert_eq!(
         Tools::parse(
@@ -2229,7 +2229,7 @@ fn claude_glob_and_grep_reject_wildcard_traversal_and_preserve_tokens_tail() {
             &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": "~/.pr-watch/[t]okens/*"}})
         )
         .call,
-        Call::Read("~/.pr-watch/tokens".into())
+        Call::ReadMany(vec!["~/.pr-watch/".into(), "~/.pr-watch/tokens".into()])
     );
 }
 
@@ -2282,19 +2282,35 @@ fn claude_and_agy_globs_reject_cross_slash_brackets_posix_classes_and_escaped_or
     }
 
     for (pattern, expected_claude, expected_agy) in [
-        ("[a/**/tokens/[a-z]*", "tokens", "/work/repo/tokens"),
+        (
+            "[a/**/tokens/[a-z]*",
+            vec![".", "tokens"],
+            vec!["/work/repo", "/work/repo/tokens"],
+        ),
         (
             r"**/.pr-w\atch/tokens/*",
-            ".pr-watch/tokens",
-            "/work/repo/.pr-watch/tokens",
+            vec![".", "tokens"],
+            vec!["/work/repo", "/work/repo/tokens"],
         ),
-        ("**/to*/*", "tokens", "/work/repo/tokens"),
+        (
+            "**/to*/*",
+            vec![".", "tokens"],
+            vec!["/work/repo", "/work/repo/tokens"],
+        ),
         (
             ".pr-watch/to*/*",
-            ".pr-watch/tokens",
-            "/work/repo/.pr-watch/tokens",
+            vec![".pr-watch/", ".pr-watch/tokens"],
+            vec![
+                "/work/repo",
+                "/work/repo/.pr-watch/",
+                "/work/repo/.pr-watch/tokens",
+            ],
         ),
-        ("**/??????/*", "tokens", "/work/repo/tokens"),
+        (
+            "**/??????/*",
+            vec![".", "tokens"],
+            vec!["/work/repo", "/work/repo/tokens"],
+        ),
     ] {
         assert_eq!(
             Tools::parse(
@@ -2302,7 +2318,7 @@ fn claude_and_agy_globs_reject_cross_slash_brackets_posix_classes_and_escaped_or
                 &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": pattern}})
             )
             .call,
-            Call::Read(expected_claude.into()),
+            Call::ReadMany(expected_claude.into_iter().map(String::from).collect()),
             "claude {pattern}"
         );
         assert_eq!(
@@ -2317,7 +2333,7 @@ fn claude_and_agy_globs_reject_cross_slash_brackets_posix_classes_and_escaped_or
                 })
             )
             .call,
-            Call::ReadMany(vec!["/work/repo".into(), expected_agy.into()]),
+            Call::ReadMany(expected_agy.into_iter().map(String::from).collect()),
             "agy {pattern}"
         );
     }
@@ -2329,7 +2345,7 @@ fn claude_and_agy_globs_reject_cross_slash_brackets_posix_classes_and_escaped_or
                 &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": r"t\okens/*"}})
             )
             .call,
-            Call::Read("tokens".into())
+            Call::ReadMany(vec!["tokens/".into(), "t/okens/".into(), "tokens".into()])
         );
         assert_eq!(
             Tools::parse(
@@ -2343,7 +2359,12 @@ fn claude_and_agy_globs_reject_cross_slash_brackets_posix_classes_and_escaped_or
                 })
             )
             .call,
-            Call::ReadMany(vec!["/work/repo".into(), "/work/repo/tokens".into()])
+            Call::ReadMany(vec![
+                "/work/repo".into(),
+                "/work/repo/tokens/".into(),
+                "/work/repo/t/okens/".into(),
+                "/work/repo/tokens".into(),
+            ])
         );
     }
 
@@ -2439,7 +2460,7 @@ fn claude_and_agy_globs_reject_backslash_in_bracket_and_single_bracket_posix_byp
                 &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": pattern}})
             )
             .call,
-            Call::Read("tokens".into()),
+            Call::ReadMany(vec![".".into(), "tokens".into()]),
             "claude {pattern}"
         );
         assert_eq!(
@@ -2534,15 +2555,23 @@ fn posix_sub_bracket_with_backslash_globs_are_refused() {
         }
     }
 
-    let expected_claude = if cfg!(windows) {
-        r"sub\tokens"
+    let expected_claude: Vec<String> = if cfg!(windows) {
+        vec![r"sub\".into(), r"sub\tokens".into()]
     } else {
-        "sub/tokens"
+        vec![".".into(), "sub/".into(), "sub/tokens".into()]
     };
-    let expected_agy = if cfg!(windows) {
-        r"/work/repo/sub\tokens"
+    let expected_agy: Vec<String> = if cfg!(windows) {
+        vec![
+            "/work/repo".into(),
+            r"/work/repo/sub\".into(),
+            r"/work/repo/sub\tokens".into(),
+        ]
     } else {
-        "/work/repo/sub/tokens"
+        vec![
+            "/work/repo".into(),
+            "/work/repo/sub/".into(),
+            "/work/repo/sub/tokens".into(),
+        ]
     };
     for pattern in [
         r"sub\**\t[[:digit:]\]o]kens\*",
@@ -2554,7 +2583,7 @@ fn posix_sub_bracket_with_backslash_globs_are_refused() {
                 &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": pattern}})
             )
             .call,
-            Call::Read(expected_claude.into()),
+            Call::ReadMany(expected_claude.clone()),
             "claude {pattern}"
         );
         assert_eq!(
@@ -2569,7 +2598,7 @@ fn posix_sub_bracket_with_backslash_globs_are_refused() {
                 })
             )
             .call,
-            Call::ReadMany(vec!["/work/repo".into(), expected_agy.into()]),
+            Call::ReadMany(expected_agy.clone()),
             "agy {pattern}"
         );
     }
@@ -2608,6 +2637,10 @@ fn posix_sub_bracket_with_backslash_globs_are_refused() {
             Call::Read(target) => assert!(
                 is_tokens_target(&target, "sub"),
                 "claude glob {pattern}: {target}"
+            ),
+            Call::ReadMany(targets) => assert!(
+                targets.iter().any(|target| is_tokens_target(target, "sub")),
+                "claude glob {pattern}: {targets:?}"
             ),
             other => panic!("claude glob {pattern}: {other:?}"),
         }
@@ -2701,6 +2734,89 @@ fn posix_sub_bracket_with_backslash_globs_are_refused() {
                 ),
                 other => panic!("agy tokens base {pattern}: {other:?}"),
             }
+        }
+    }
+}
+
+#[test]
+fn backslash_dir_and_wildcard_prefix_globs_emit_dir_and_tokens_targets() {
+    use crate::cli::call::Call;
+    use crate::cli::tools::Tools;
+
+    let targets_of = |call: Call| match call {
+        Call::Read(target) => vec![target],
+        Call::ReadMany(targets) => targets,
+        other => panic!("expected read targets, got {other:?}"),
+    };
+
+    for (pattern, expected_dir, expected_tokens) in [
+        ("**/.pr-watch/tokens/*", ".", "tokens"),
+        (r"**\.pr-watch\tokens\*", ".", "tokens"),
+        ("sub/**/.pr-watch/tokens/*", "sub/", "sub/tokens"),
+    ] {
+        let claude_glob = targets_of(
+            Tools::parse(
+                Cli::Claude,
+                &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": pattern}}),
+            )
+            .call,
+        );
+        assert!(
+            claude_glob.iter().any(|t| t == expected_dir)
+                && claude_glob.iter().any(|t| t == expected_tokens),
+            "claude glob {pattern}: {claude_glob:?}"
+        );
+
+        let agy_dir = if expected_dir == "." {
+            "/work/repo".to_string()
+        } else {
+            format!("/work/repo/{expected_dir}")
+        };
+        let agy_tokens = format!("/work/repo/{expected_tokens}");
+        let agy_find = targets_of(
+            Tools::parse(
+                Cli::Agy,
+                &json!({
+                    "cwd": "/work/repo",
+                    "toolCall": {
+                        "name": "find_by_name",
+                        "args": {"SearchDirectory": "/work/repo", "Pattern": pattern}
+                    }
+                }),
+            )
+            .call,
+        );
+        assert!(
+            agy_find.iter().any(|t| t == &agy_dir) && agy_find.iter().any(|t| t == &agy_tokens),
+            "agy find {pattern}: {agy_find:?}"
+        );
+    }
+
+    if !cfg!(windows) {
+        for (pattern, expected_first_component) in [
+            (r"state\\./**/*", "state"),
+            (r"state\./**/*", "state"),
+            (r"outside_link\\./*", "outside_link"),
+            (r"outside_link\./*", "outside_link"),
+            (r"outside_link\*", "outside_link"),
+        ] {
+            let claude_glob = targets_of(
+                Tools::parse(
+                    Cli::Claude,
+                    &json!({"cwd": "/work/repo", "tool_name": "Glob", "tool_input": {"pattern": pattern}}),
+                )
+                .call,
+            );
+            assert!(
+                claude_glob.iter().any(|target| {
+                    target
+                        .split('/')
+                        .next()
+                        .is_some_and(|first| first == expected_first_component)
+                        && target.contains('/')
+                }),
+                "claude glob {pattern}: {claude_glob:?}"
+            );
         }
     }
 }

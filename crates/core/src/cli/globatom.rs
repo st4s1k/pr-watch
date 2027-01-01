@@ -169,6 +169,7 @@ impl GlobAtom {
             return None;
         }
         let mut literal_prefix: Vec<String> = Vec::new();
+        let mut seen_meta = false;
         for seg in segments {
             let matched = if has_meta {
                 Self::is_tokens_segment(seg)
@@ -179,7 +180,9 @@ impl GlobAtom {
                 literal_prefix.push("tokens".to_string());
                 return Some(literal_prefix.join("/"));
             }
-            if !seg.is_empty() && !seg.iter().copied().any(Self::is_raw_meta) {
+            if seg.iter().copied().any(Self::is_raw_meta) {
+                seen_meta = true;
+            } else if !seen_meta && !seg.is_empty() {
                 let text = Self::text(seg);
                 if text != "." {
                     literal_prefix.push(text);

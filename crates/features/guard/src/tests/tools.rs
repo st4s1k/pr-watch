@@ -1490,3 +1490,159 @@ fn sed_and_attached_pattern_option_unquoted_wildcards_are_refused() {
         assert_eq!(out.code, 0, "bash must allow `{cmd}`: {}", out.err);
     }
 }
+
+#[test]
+fn backslash_dir_and_nested_wildcard_tokens_globs_are_refused() {
+    let agy_call = |cwd: &str, name: &str, args: serde_json::Value| {
+        json!({
+            "cwd": cwd,
+            "toolCall": {
+                "name": name,
+                "args": args,
+            }
+        })
+    };
+
+    let (s, folder) = world();
+    let tokens_dir = s.state_dir.tokens();
+    std::fs::create_dir_all(&tokens_dir).unwrap();
+    std::fs::write(tokens_dir.join("github"), "ghp_secret\n").unwrap();
+    let state_path = s.state_dir.join("");
+    let parent = state_path.parent().unwrap().to_string_lossy().into_owned();
+    let state_name = state_path
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let ancestor_lim = json!({"kind": "build", "folders": [&parent]}).to_string();
+
+    for pattern in [
+        format!(r"{state_name}\\./**/*"),
+        format!(r"{state_name}\./**/*"),
+    ] {
+        for bad in [
+            json!({"tool_name": "Glob", "tool_input": {"pattern": &pattern}, "cwd": &parent}),
+            json!({"tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": &pattern}, "cwd": &parent}),
+        ] {
+            let out = hook(&s, &ancestor_lim, &bad);
+            assert!(
+                refused(&out),
+                "claude state ancestor must refuse {pattern}: {}",
+                out.err
+            );
+        }
+        for bad in [
+            agy_call(
+                &parent,
+                "find_by_name",
+                json!({"SearchDirectory": &parent, "Pattern": &pattern}),
+            ),
+            agy_call(
+                &parent,
+                "grep_search",
+                json!({"SearchPath": &parent, "Query": "secret", "Includes": [&pattern]}),
+            ),
+        ] {
+            let out = check_for(Cli::Agy, &s, &ancestor_lim, &bad);
+            assert!(
+                refused(&out),
+                "agy state ancestor must refuse {pattern}: {}",
+                out.err
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    {
+        let link = std::path::Path::new(&folder).join("outside_link");
+        std::os::unix::fs::symlink(outside_dir(), &link).unwrap();
+        let lim = json!({"kind": "build", "folders": [&folder]}).to_string();
+
+        for pattern in [r"outside_link\\./*", r"outside_link\./*", r"outside_link\*"] {
+            for bad in [
+                json!({"tool_name": "Glob", "tool_input": {"pattern": pattern}, "cwd": &folder}),
+                json!({"tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": pattern}, "cwd": &folder}),
+            ] {
+                let out = hook(&s, &lim, &bad);
+                assert!(
+                    refused(&out),
+                    "claude symlink guard must refuse {pattern}: {}",
+                    out.err
+                );
+            }
+            for bad in [
+                agy_call(
+                    &folder,
+                    "find_by_name",
+                    json!({"SearchDirectory": &folder, "Pattern": pattern}),
+                ),
+                agy_call(
+                    &folder,
+                    "grep_search",
+                    json!({"SearchPath": &folder, "Query": "secret", "Includes": [pattern]}),
+                ),
+            ] {
+                let out = check_for(Cli::Agy, &s, &lim, &bad);
+                assert!(
+                    refused(&out),
+                    "agy symlink guard must refuse {pattern}: {}",
+                    out.err
+                );
+            }
+        }
+    }
+
+    let (mut nested_world, nested_root) = world();
+    let nested_state = std::path::Path::new(&nested_root)
+        .join("sub")
+        .join(".pr-watch");
+    nested_world.state_dir = prw_types::statedir::StateDir::new(nested_state);
+    let nested_tokens = nested_world.state_dir.tokens();
+    std::fs::create_dir_all(&nested_tokens).unwrap();
+    std::fs::write(nested_tokens.join("github"), "ghp_secret\n").unwrap();
+    let nested_lim = json!({"kind": "build", "folders": [&nested_root]}).to_string();
+
+    for pattern in [
+        "**/.pr-watch/tokens/*",
+        r"**\.pr-watch\tokens\*",
+        "sub/**/.pr-watch/tokens/*",
+    ] {
+        for bad in [
+            json!({"tool_name": "Glob", "tool_input": {"pattern": pattern}, "cwd": &nested_root}),
+            json!({"tool_name": "Grep", "tool_input": {"pattern": "secret", "glob": pattern}, "cwd": &nested_root}),
+        ] {
+            let out = hook(&nested_world, &nested_lim, &bad);
+            assert!(
+                refused(&out),
+                "claude nested state_dir must refuse {pattern}: {}",
+                out.err
+            );
+        }
+        for bad in [
+            agy_call(
+                &nested_root,
+                "find_by_name",
+                json!({"SearchDirectory": &nested_root, "Pattern": pattern}),
+            ),
+            agy_call(
+                &nested_root,
+                "grep_search",
+                json!({"SearchPath": &nested_root, "Query": "secret", "Includes": [pattern]}),
+            ),
+        ] {
+            let out = check_for(Cli::Agy, &nested_world, &nested_lim, &bad);
+            assert!(
+                refused(&out),
+                "agy nested state_dir must refuse {pattern}: {}",
+                out.err
+            );
+        }
+    }
+
+    let clean_dir = std::path::Path::new(&folder).join("clean");
+    std::fs::create_dir_all(&clean_dir).unwrap();
+    let clean_lim = json!({"kind": "build", "folders": [&folder]}).to_string();
+    let ok = json!({"tool_name": "Glob", "tool_input": {"pattern": "clean/*.rs"}, "cwd": &folder});
+    let out = hook(&s, &clean_lim, &ok);
+    assert_eq!(out.code, 0, "must allow clean/*.rs: {}", out.err);
+}

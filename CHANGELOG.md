@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Refuse backslash directory and wildcard prefix globs in guard
+
+- **Fixed** The guard now refuses `Glob` and `Grep` patterns that use backslashes as directory
+  separators on Unix or wildcard prefixes before `tokens` folders. Previously, those patterns could
+  bypass symlink checks or reach a nested state folder's `tokens` directory.
+
 ### Verify signed asset filename in updater checksum check
 
 - **Fixed** The updater now checks the filename inside each `.sha256` file before installing a release archive.
